@@ -1,0 +1,38 @@
+{
+  "name": "server",
+  "version": "1.0.0",
+  "description": "",
+  "main": "functions.js",
+  "scripts": {
+    "start": "node index.js",
+    "test:baseline": "node scripts/baseline-acceptance.js",
+    "test:agent2": "node scripts/agent2-acceptance.js",
+    "test:e2e": "node scripts/e2e-test.js",
+    "test:tailor": "node scripts/tailor-test.js",
+    "test:tailor:live": "node scripts/tailor-test.js --live"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "docx": "^9.16.2",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.2",
+    "pdf-parse": "^1.1.1",
+    "pdf-to-png-converter": "^4.3.0",
+    "robots-parser": "^3.1.2",
+    "sharp": "^0.35.6",
+    "tesseract.js": "^7.0.0"
+  },
+  "engines": {
+    "node": "22"
+  }
+}

@@ -1,0 +1,150 @@
+/**
+ * The daily scraping run (spec §7) - central, independent of users.
+ *
+ * runScrape({ timeBudgetMs, maxDetailsPerSource, keywords, pagesPerKeyword })
+ *   for each ENABLED source, in isolation (one failing never affects others):
+ *     1. walk keyword search pages -> collect advert URLs
+ *     2. for each URL: fetch detail politely; parse JSON-LD + description
+ *        - 404/410 on a known advert -> withdrawn
+ *        - unchanged fingerprint -> just re-verified (no AI cost)
+ *        - new/changed -> AI requirement analysis -> QA -> de-dup -> bucket
+ *   then: expire past-closing vacancies, record source health + run log,
+ *   bump the bucket version so user recommendations refresh, and tell users
+ *   whose In progress job has closed (opportunity/closures.js: email +
+ *   in-app notice; their courses are kept), then daily alerts: "closes in 3
+ *   days" reminders and "we added N jobs" emails (opportunity/daily-alerts.js).
+ *
+ * Time-boxed: stops cleanly when the budget runs out; the next run continues
+ * (already-processed adverts are skipped by fingerprint).
+ */
+const { SOURCES, KEYWORDS } = require('./sources');
+const { politeFetch, BlockedError } = require('./http');
+const { extractPosting } = require('./extract');
+const { analyzeVacancy } = require('./analyze');
+const bucket = require('./bucket');
+
+async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, keywords = KEYWORDS, pagesPerKeyword = 2, sourceIds, log = console.log, sources: sourceOverride, persist = true } = {}) {
+  // sourceOverride/persist=false: used by acceptance tests (no production writes)
+  const started = Date.now();
+  const outOfTime = () => Date.now() - started > timeBudgetMs;
+  const runId = new Date(started).toISOString().replace(/[:.]/g, '-');
+  const summary = { runId, startedAt: started, sources: {} };
+
+  const sources = (sourceOverride || SOURCES).filter((s) => s.enabled && (!sourceIds || sourceIds.includes(s.id)));
+  const noop = { set: async () => {}, get: async () => ({ data: () => undefined }) };
+  const docRef = (p) => (persist ? bucket.db().doc(p) : noop);
+  for (const source of sources) {
+    const st = { listed: 0, fetched: 0, created: 0, updated: 0, unchanged: 0, withdrawn: 0, active: 0, notTech: 0, other: 0, errors: [] };
+    summary.sources[source.id] = st;
+    const healthRef = docRef(`vacancySources/${source.id}`);
+    try {
+      // 1. discover advert URLs
+      const urls = new Set();
+      for (const kw of keywords) {
+        for (let page = 1; page <= pagesPerKeyword; page++) {
+          if (outOfTime()) break;
+          const listUrl = source.listingUrl(kw, page);
+          try {
+            const res = await politeFetch(listUrl);
+            const found = res.status < 400 ? source.parseListing(res.text, listUrl) : [];
+            found.forEach((u) => urls.add(u));
+            if (found.length === 0) break; // no more pages
+          } catch (e) {
+            if (e instanceof BlockedError) throw e; // whole source refuses us -> stop this source
+            st.errors.push(`listing ${kw} p${page}: ${e.message}`);
+          }
+        }
+      }
+      st.listed = urls.size;
+      log(`[${source.id}] ${urls.size} advert URLs found`);
+
+      // 2. details (new/changed first: unknown URLs before known ones)
+      const list = [...urls];
+      const known = await Promise.all(list.map(async (u) => [u, persist ? (await bucket.urlRef(u).get()).data() : undefined]));
+      known.sort((a, b) => (a[1] ? 1 : 0) - (b[1] ? 1 : 0) || (a[1]?.lastFetchedAt || 0) - (b[1]?.lastFetchedAt || 0));
+
+      const inflight = new Set();
+      for (const [url, seen] of known.slice(0, maxDetailsPerSource)) {
+        if (outOfTime()) break;
+        let res;
+        try {
+          res = await politeFetch(url);
+        } catch (e) {
+          if (e instanceof BlockedError) throw e;
+          st.errors.push(`detail ${url}: ${e.message}`);
+          continue;
+        }
+        st.fetched++;
+        if (res.status === 404 || res.status === 410) {
+          if (seen?.vacancyId) {
+            await bucket.markWithdrawn(seen.vacancyId);
+            st.withdrawn++;
+          }
+          continue;
+        }
+        const base = extractPosting(res.text, url, { descriptionSelector: source.descriptionSelector });
+        if (!base || !base.title) {
+          st.other++;
+          continue;
+        }
+        const fp = bucket.fingerprint(base);
+        if (seen && seen.fingerprint === fp) {
+          await bucket.urlRef(url).set({ lastSeenAt: Date.now(), lastFetchedAt: Date.now() }, { merge: true });
+          if (seen.vacancyId) await bucket.db().doc(`vacancies/${seen.vacancyId}`).set({ lastVerifiedAt: Date.now() }, { merge: true }).catch(() => {});
+          st.unchanged++;
+          continue;
+        }
+        // Analyse with the AI in parallel (max 3 at once) while we keep fetching politely.
+        const job = (async () => {
+          try {
+            const analysis = await analyzeVacancy(base);
+            const r = await bucket.upsertVacancy({ source, base, analysis, fp });
+            await bucket.urlRef(url).set({ url, sourceId: source.id, vacancyId: r.vacancyId, fingerprint: fp, status: r.status, lastSeenAt: Date.now(), lastFetchedAt: Date.now() });
+            if (r.created) st.created++;
+            else st.updated++;
+            if (r.status === 'active') st.active++;
+            else if (r.status === 'not_tech') st.notTech++;
+            else st.other++;
+          } catch (e) {
+            st.errors.push(`analyse ${url}: ${e.message}`);
+          }
+        })();
+        inflight.add(job);
+        job.finally(() => inflight.delete(job));
+        if (inflight.size >= 3) await Promise.race(inflight);
+      }
+      await Promise.all(inflight);
+      await healthRef.set({ id: source.id, name: source.name, enabled: true, note: source.note, lastRunAt: started, lastSuccessAt: Date.now(), lastError: st.errors[0] || null, lastStats: { ...st, errors: st.errors.length } }, { merge: true });
+    } catch (e) {
+      st.errors.push(e.message);
+      st.failed = true;
+      log(`[${source.id}] FAILED: ${e.message}`);
+      await healthRef.set({ id: source.id, name: source.name, enabled: true, note: source.note, lastRunAt: started, lastError: e.message, blocked: e instanceof BlockedError, lastStats: { ...st, errors: st.errors.length } }, { merge: true });
+    }
+    log(`[${source.id}] fetched ${st.fetched}, new ${st.created}, updated ${st.updated}, unchanged ${st.unchanged}, active ${st.active}, not-tech ${st.notTech}, errors ${st.errors.length}`);
+  }
+  // disabled sources are listed too, so the registry is visible
+  if (!persist) return summary;
+  for (const s of SOURCES.filter((x) => !x.enabled)) {
+    await bucket.db().doc(`vacancySources/${s.id}`).set({ id: s.id, name: s.name, enabled: false, note: s.note }, { merge: true });
+  }
+
+  summary.expired = await bucket.expireOld();
+  summary.finishedAt = Date.now();
+  summary.outOfTime = outOfTime();
+  await bucket.db().doc(`scrapeRuns/${runId}`).set({ ...summary, sources: Object.fromEntries(Object.entries(summary.sources).map(([k, v]) => [k, { ...v, errors: v.errors.slice(0, 20) }])) });
+  await bucket.bumpVersion();
+  // Guardrail: jobs on someone's In progress that closed / were withdrawn.
+  summary.closures = await require('../opportunity/closures')
+    .checkClosedJobs()
+    .catch((e) => ({ error: e.message }));
+  // Daily alerts: "closes in 3 days" reminders, and rebuild everyone's job
+  // list so new matches are emailed (opportunity/daily-alerts.js).
+  summary.alerts = await require('../opportunity/daily-alerts')
+    .runDailyAlerts()
+    .catch((e) => ({ error: e.message }));
+  log(`run done in ${Math.round((summary.finishedAt - started) / 1000)}s, expired ${summary.expired}`);
+  return summary;
+}
+
+module.exports = { runScrape };

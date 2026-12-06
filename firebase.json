@@ -1,0 +1,17 @@
+{
+  "functions": [
+    {
+      "source": "server",
+      "codebase": "skillstotech",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "secrets",
+        "scripts",
+        ".env.local",
+        "*.log"
+      ]
+    }
+  ]
+}

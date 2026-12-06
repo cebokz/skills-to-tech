@@ -1,0 +1,5 @@
+node_modules/
+.env
+secrets/
+.env.local
+scripts/persona-test/data/
