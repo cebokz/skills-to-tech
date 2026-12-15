@@ -103,24 +103,24 @@ export default function ChaseSheet({ visible, onClose, onAdd }) {
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: font.extrabold, fontSize: 24, color: colors.text, letterSpacing: -0.4, marginTop: 6 },
-  sub: { fontFamily: font.regular, fontSize: 15, color: colors.muted, marginTop: 4, lineHeight: 21 },
+  title: { fontFamily: font.extrabold, fontSize: 20, color: colors.text, letterSpacing: -0.4, marginTop: 6 },
+  sub: { fontFamily: font.regular, fontSize: 14, color: colors.muted, marginTop: 4, lineHeight: 20 },
   label: { fontFamily: font.semibold, fontSize: 14, color: colors.text, marginTop: 18, marginBottom: 8 },
   input: {
     fontFamily: font.medium,
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
+  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
   chipOn: { backgroundColor: colors.text, borderColor: colors.text },
   chipText: { fontFamily: font.semibold, fontSize: 14, color: '#344054' },
   chipTextOn: { color: '#fff' },
-  when: { fontFamily: font.bold, fontSize: 15, color: colors.text, marginTop: 14 },
+  when: { fontFamily: font.bold, fontSize: 14, color: colors.text, marginTop: 14 },
   rule: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: colors.muted, marginTop: 6, marginBottom: 18 },
 });

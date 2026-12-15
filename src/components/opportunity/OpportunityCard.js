@@ -26,7 +26,8 @@
  *   <OpportunityCard o={job} variant="progress" />  In progress tab
  */
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ask } from '../Ask';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { go } from '../../lib/nav';
@@ -35,6 +36,7 @@ import { haptic } from '../ui';
 import ShortlistPanel from './ShortlistPanel';
 import { TRACK, jobStage } from '../../lib/job-stage';
 import { shareJob } from '../../lib/share-job';
+import { BlueFill } from '../brand';
 import { colors, font, shadow } from '../../theme';
 
 const DAY = 86400000;
@@ -52,7 +54,7 @@ function tone(label) {
   return { dot: colors.muted, bg: colors.field, text: '#344054' };
 }
 
-export default function OpportunityCard({ o, variant = 'feed', isNew = false }) {
+export default function OpportunityCard({ o, variant = 'feed', isNew = false, recruiter = null }) {
   const { shortlist, unshortlistJob } = useCv();
   const entry = shortlist.find((j) => j.vacancyId === o.vacancyId);
   const saved = !!entry;
@@ -74,7 +76,7 @@ export default function OpportunityCard({ o, variant = 'feed', isNew = false }) 
     haptic.tap();
     if (saved) return router.navigate('/progress');
     pop.setValue(0.4);
-    Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 14 }).start();
+    Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 0 }).start();
     setPreselect([]);
     setPanel((p) => !p);
   }
@@ -94,7 +96,7 @@ export default function OpportunityCard({ o, variant = 'feed', isNew = false }) 
   }
 
   function remove() {
-    Alert.alert('Remove from your shortlist?', 'Its unfinished skills will come off your countdown too.', [
+    ask('Remove from your shortlist?', 'Its unfinished skills will come off your countdown too.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: toggle },
     ]);
@@ -126,19 +128,33 @@ export default function OpportunityCard({ o, variant = 'feed', isNew = false }) 
           <Text style={[styles.pillText, { color: t.text }]}>{o.label}</Text>
         </View>
         <Text style={[styles.days, urgent && { color: '#B54708' }]}>{`${days} ${days === 1 ? 'day' : 'days'} left`}</Text>
-        {/* share to WhatsApp etc. - its own button, so it never opens the job */}
-        <Pressable onPress={() => shareJob(o)} hitSlop={10} style={styles.share} accessibilityRole="button" accessibilityLabel={`Share ${o.title}`}>
+        {o.recruiter ? (
+          <View style={styles.recTag}>
+            <Ionicons name="briefcase" size={12} color={colors.primary} />
+            <Text style={styles.recTagText}>Recruiter job</Text>
+          </View>
+        ) : null}
+        {/* share to WhatsApp etc. - its own button, so it never opens the job (not for recruiter jobs: private) */}
+        {o.recruiter ? null : <Pressable onPress={() => shareJob(o)} hitSlop={10} style={styles.share} accessibilityRole="button" accessibilityLabel={`Share ${o.title}`}>
           <Ionicons name="share-social-outline" size={18} color={colors.muted} />
-        </Pressable>
+        </Pressable>}
       </View>
 
       {/* the job */}
-      <Text style={styles.title} numberOfLines={2}>
-        {o.title}
-      </Text>
-      <Text style={styles.employer} numberOfLines={1}>
-        {[o.employer, city].filter(Boolean).join(' · ')}
-      </Text>
+      <View style={styles.jobRow}>
+        <View style={styles.logo}>
+          <BlueFill />
+          <Text style={styles.logoText}>{(o.employer || o.title || '?').trim().charAt(0).toUpperCase()}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title} numberOfLines={2}>
+            {o.title}
+          </Text>
+          <Text style={styles.employer} numberOfLines={1}>
+            {[o.employer, city].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+      </View>
 
       {/* on your In progress: the tracker; otherwise only what you'd need to learn */}
       {track ? (
@@ -163,10 +179,17 @@ export default function OpportunityCard({ o, variant = 'feed', isNew = false }) 
       ) : (
         /* the promise: what you have, the gap, and that the way there is free */
         <View style={styles.gap}>
-          {o.have != null && o.of && o.have <= o.of ? (
+          {!o.basic && o.have != null && o.of && o.have <= o.of ? (
             <View style={styles.haveRow}>
               <Ionicons name="checkmark-circle" size={16} color={colors.success} />
               <Text style={styles.haveText}>{`You already have ${o.have} of the ${o.of} must-haves`}</Text>
+            </View>
+          ) : null}
+          {!o.basic && o.have != null && o.of > 0 && o.of <= 12 && o.have <= o.of ? (
+            <View style={styles.meter}>
+              {Array.from({ length: o.of }, (_, i) => (
+                <View key={i} style={[styles.meterSeg, i < o.have && styles.meterOn]} />
+              ))}
             </View>
           ) : null}
           {/* why this job fits THIS person: the experience it builds on */}
@@ -176,7 +199,10 @@ export default function OpportunityCard({ o, variant = 'feed', isNew = false }) 
               <Text style={styles.usesStrong}>{o.uses.slice(0, 2).map(lower).join(' and ')}</Text>
             </Text>
           ) : null}
-          {o.label === 'Needs more time' ? (
+          {o.basic ? (
+            // not matched yet (recruiter jobs): the honest reason, never "you can apply now"
+            <Text style={styles.gapLine}>{o.summary || 'Open it to see what this job asks for.'}</Text>
+          ) : o.label === 'Needs more time' ? (
             <Text style={styles.gapLine}>
               {'This takes more learning than the time before it closes. '}
               <Text style={styles.gapSkill}>Start now and be ready for the next job like it.</Text>
@@ -255,6 +281,23 @@ export default function OpportunityCard({ o, variant = 'feed', isNew = false }) 
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
+      {/* recruiter jobs: tell the recruiter (consent asked first - RecruiterJobs.toggleInterest) */}
+      {recruiter ? (
+        <Pressable
+          onPress={recruiter.onPress}
+          disabled={recruiter.busy || recruiter.interested}
+          style={({ pressed }) => [styles.interest, recruiter.interested && styles.interestOn, pressed && { opacity: 0.85 }]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: !!recruiter.interested }}
+        >
+          {recruiter.busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name={recruiter.interested ? 'checkmark-circle' : 'hand-left-outline'} size={18} color={recruiter.interested ? '#067647' : colors.primary} />}
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.interestTitle, recruiter.interested && { color: '#067647' }]}>{recruiter.interested ? 'Applied ✓' : "I'm interested"}</Text>
+            <Text style={styles.interestSub}>{recruiter.interested ? 'The recruiter has your CV for this job.' : 'Let the recruiter see your CV for this job.'}</Text>
+          </View>
+        </Pressable>
+      ) : null}
+
       {/* actions */}
       <View style={styles.actions}>
         {variant === 'progress' ? (
@@ -281,21 +324,22 @@ export default function OpportunityCard({ o, variant = 'feed', isNew = false }) 
             <Pressable
               onPress={shortlistTap}
               disabled={busy}
-              style={[styles.btn, (saved || panel) && styles.btnInk]}
+              style={[styles.btn, styles.btnMain, (saved || panel) && styles.btnInk]}
               accessibilityRole="button"
               accessibilityState={{ selected: saved }}
               hitSlop={4}
             >
+              {saved || panel ? null : <BlueFill />}
               {busy ? (
-                <ActivityIndicator size="small" color={saved ? '#fff' : colors.text} />
+                <ActivityIndicator size="small" color="#fff" />
               ) : (
                 <Animated.View style={{ transform: [{ scale: pop }] }}>
-                  <Ionicons name={saved || panel ? 'bookmark' : 'bookmark-outline'} size={16} color={saved || panel ? '#fff' : colors.text} />
+                  <Ionicons name={saved || panel ? 'bookmark' : 'bookmark-outline'} size={18} color="#fff" />
                 </Animated.View>
               )}
-              <Text style={[styles.btnText, (saved || panel) && { color: '#fff' }]}>{saved ? 'Open In progress' : 'Shortlist'}</Text>
+              <Text style={[styles.btnText, { color: '#fff' }]}>{saved ? 'Open In progress' : 'Shortlist'}</Text>
             </Pressable>
-            <Pressable onPress={open} style={styles.link} hitSlop={8}>
+            <Pressable onPress={open} style={styles.details} hitSlop={4} accessibilityRole="button">
               <Text style={styles.linkText}>Details</Text>
               <Ionicons name="arrow-forward" size={16} color={colors.primary} />
             </Pressable>
@@ -309,23 +353,31 @@ export default function OpportunityCard({ o, variant = 'feed', isNew = false }) 
 }
 
 const styles = StyleSheet.create({
-  gap: { marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: 10 },
+  gap: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.border, gap: 10 },
   haveRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   haveText: { flex: 1, fontFamily: font.semibold, fontSize: 13, color: '#067647' },
   uses: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: colors.muted },
   usesStrong: { fontFamily: font.semibold, color: colors.text },
-  gapLine: { fontFamily: font.medium, fontSize: 16, lineHeight: 23, color: colors.text },
+  gapLine: { fontFamily: font.medium, fontSize: 15, lineHeight: 22, color: colors.text },
   gapSkill: { fontFamily: font.extrabold, color: colors.primary },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  fact: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.field, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.field, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
   factFree: { backgroundColor: colors.successSoft },
   factText: { fontFamily: font.semibold, fontSize: 12, color: '#344054' },
-  card: { backgroundColor: colors.bg, borderRadius: 22, padding: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  card: { backgroundColor: colors.bg, borderRadius: 12, padding: 20 },
+  jobRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16 },
+  logo: { width: 52, height: 52, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  logoText: { fontFamily: font.extrabold, fontSize: 18, color: '#fff' },
+  meter: { flexDirection: 'row', gap: 4 },
+  meterSeg: { flex: 1, height: 7, borderRadius: 4, backgroundColor: colors.border },
+  meterOn: { backgroundColor: colors.success },
+  btnMain: { flex: 1, justifyContent: 'center', overflow: 'hidden', borderWidth: 0, paddingVertical: 15 },
+  details: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, backgroundColor: colors.primarySoft, paddingHorizontal: 18, paddingVertical: 15 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   pillText: { fontFamily: font.bold, fontSize: 12 },
-  edgeRow: { marginTop: 12, backgroundColor: '#FFFAEB', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 10, gap: 8 },
+  edgeRow: { marginTop: 12, backgroundColor: '#FFFAEB', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 10, gap: 8 },
   edgeHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   edgeLabel: { fontFamily: font.bold, fontSize: 12, color: '#B54708' },
   edgeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -336,12 +388,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: '#FEC84B',
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   edgeChipText: { fontFamily: font.bold, fontSize: 13, color: '#B54708' },
-  trackPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  trackPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   track: { flexDirection: 'row', gap: 6, marginTop: 12 },
   trackStep: { flex: 1, gap: 6 },
   trackBar: { height: 6, borderRadius: 3, backgroundColor: '#E3E8F2' },
@@ -353,9 +405,9 @@ const styles = StyleSheet.create({
   share: { marginLeft: 10, width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   newText: { fontFamily: font.bold, fontSize: 12, color: colors.error },
   days: { fontFamily: font.semibold, fontSize: 13, color: colors.muted, marginLeft: 'auto' },
-  title: { fontFamily: font.extrabold, fontSize: 18, lineHeight: 23, color: colors.text, letterSpacing: -0.3, marginTop: 14 },
+  title: { fontFamily: font.extrabold, fontSize: 16, lineHeight: 20, color: colors.text, letterSpacing: -0.3 },
   employer: { fontFamily: font.medium, fontSize: 14, color: colors.muted, marginTop: 4 },
-  learn: { marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  learn: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.border },
   learnLabel: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.4, color: colors.faint, marginBottom: 8 },
   skills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   skill: {
@@ -364,7 +416,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.text,
     backgroundColor: colors.canvas,
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
     overflow: 'hidden',
@@ -372,12 +424,12 @@ const styles = StyleSheet.create({
   more: { fontFamily: font.semibold, fontSize: 13, color: colors.muted, paddingVertical: 6 },
   hours: { fontFamily: font.medium, fontSize: 13, color: colors.muted, marginTop: 10 },
   error: { fontFamily: font.medium, fontSize: 13, color: colors.error, marginTop: 10 },
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 18 },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderRadius: 999,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: 14,
@@ -389,3 +441,16 @@ const styles = StyleSheet.create({
   linkText: { fontFamily: font.bold, fontSize: 14, color: colors.primary },
   removeText: { fontFamily: font.semibold, fontSize: 14, color: colors.muted },
 });
+
+// recruiter jobs: the tag and the "I'm interested" row
+Object.assign(styles, StyleSheet.create({
+  recTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.primarySoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, marginLeft: 'auto' },
+  recTagText: { fontFamily: font.bold, fontSize: 12, color: colors.primary },
+  interest: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.primarySoft },
+  interestOn: { backgroundColor: colors.successSoft, borderColor: '#B7E4C7' },
+  interestTitle: { fontFamily: font.bold, fontSize: 14, color: colors.primary },
+  interestSub: { fontFamily: font.regular, fontSize: 13, color: colors.muted, marginTop: 1 },
+}));
+
+// shared with RecruiterJobs, so jobs from recruiters look exactly like "Jobs for you"
+export const cardStyles = styles;

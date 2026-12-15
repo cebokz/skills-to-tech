@@ -39,3 +39,13 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# app signing key (private)
+/credentials.json
+/credentials/
+
+# local tool output
+firebase-debug.log
+.firebase/
+# downloaded embedding model (fetched at build/deploy time)
+server/models/

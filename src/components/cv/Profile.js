@@ -8,20 +8,19 @@
  *     hairlines, dates right-aligned - no app chrome on the document
  *   - honest content only: AI-written CV summary from CV facts; Key skills =
  *     established or user-confirmed baseline skills
- *   - LAYERING: the CV is the top sheet of a small paper stack resting on the
- *     page - depth that reads as a physical document
+ *   - one solid sheet, like the printed page (owner 2026-12-14: premium and stable)
  *   - app controls kept below and off the document
  *   - This is the MASTER CV. Share opens "Send your master CV" (cv/ShareCv):
  *     PDF (recommended) or Word in our ATS-ready layout (cvHtml.js /
  *     server export-routes.js), on WhatsApp, to a friend, or saved.
  *
  * WOW
- *   1. On open, the top sheet settles down onto the stack as the sheets
- *      beneath fan out; then a blue line draws itself under your name (light
+ *   1. On open, a blue line draws itself under your name (light
  *      haptic) and "Ready to share ✓" appears by the Share button.
  * */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ask } from '../Ask';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -64,23 +63,19 @@ export default function Profile() {
 
   // Motion values for the opening moment
   const settle = useRef(new Animated.Value(0)).current; // top sheet lands
-  const fan = useRef(new Animated.Value(0)).current; // sheets beneath fan out
   const underline = useRef(new Animated.Value(0)).current; // line under the name
   const ready = useRef(new Animated.Value(0)).current; // "Ready to share"
 
   useEffect(() => {
     Animated.sequence([
-      Animated.parallel([
-        Animated.timing(settle, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(fan, { toValue: 1, duration: 900, delay: 150, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }),
-      ]),
+      Animated.timing(settle, { toValue: 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.timing(underline, { toValue: 1, duration: 520, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
     ]).start(({ finished }) => {
       if (!finished) return;
       haptic.tap();
-      Animated.spring(ready, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 8 }).start();
+      Animated.spring(ready, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 0 }).start();
     });
-  }, [settle, fan, underline, ready]);
+  }, [settle, underline, ready]);
 
   const p = cv.profile;
   const name = p.fullName || user?.displayName || '';
@@ -146,7 +141,7 @@ export default function Profile() {
 
 Your CV, profile and skills baseline will be deleted too. Are you sure?`
       : "Your CV, profile and skills baseline will be deleted. You'll need to upload your CV again.";
-    Alert.alert(title, message, [
+    ask(title, message, [
       { text: 'Cancel', style: 'cancel' },
       { text: lost ? 'Delete anyway' : 'Delete', style: 'destructive', onPress: () => run('delete', removeCv) },
     ]);
@@ -154,41 +149,19 @@ Your CV, profile and skills baseline will be deleted too. Are you sure?`
 
   if (replacing || job?.state === 'processing') return <ReadingCv fileName={job?.fileName} step={job?.step} />;
 
-  // Sheets beneath the CV fan out to the SAME angles as the blank CV on the
-  // upload page (UploadCv.js), so empty -> filled reads as one paper stack.
-  const ANGLE = { 1: '2.4deg', 2: '-3.2deg' };
-  const under = (n) => ({
-    opacity: fan.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }),
-    transform: [
-      { translateY: fan.interpolate({ inputRange: [0, 1], outputRange: [0, n * 4] }) },
-      { rotate: fan.interpolate({ inputRange: [0, 1], outputRange: ['0deg', ANGLE[n]] }) },
-    ],
-  });
-
   return (
     <View>
-      {/* Top bar */}
-      <View style={styles.topbar}>
-        <View>
-          <Text style={styles.eyebrow}>YOUR MASTER CV</Text>
-          <Text style={styles.topTitle}>{name.split(' ')[0] || 'My CV'}</Text>
-        </View>
-      </View>
-
       <Message error={error} />
 
       {/* The paper stack */}
       <View style={styles.stack}>
-        <Animated.View style={[styles.under, under(2)]} />
-        <Animated.View style={[styles.under, under(1)]} />
         <Animated.View
           style={[
             styles.sheet,
             {
               opacity: settle,
               transform: [
-                { translateY: settle.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) },
-                { scale: settle.interpolate({ inputRange: [0, 1], outputRange: [1.015, 1] }) },
+                { translateY: settle.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) },
               ],
             },
           ]}
@@ -198,7 +171,7 @@ Your CV, profile and skills baseline will be deleted too. Are you sure?`
       </View>
 
       {/* App controls - outside the document */}
-      <View style={{ marginTop: 34 }}>
+      <View style={{ marginTop: 20 }}>
         <Button
           title="Share my CV"
           icon="share-outline"
@@ -217,9 +190,7 @@ Your CV, profile and skills baseline will be deleted too. Are you sure?`
 
       <FadeInUp delay={600} style={styles.actions}>
         <Action icon="camera-outline" label="Change photo" onPress={onPhoto} busy={busy === 'photo'} />
-        <View style={styles.actionLine} />
         <Action icon="refresh-outline" label="Upload a new CV" onPress={onReplace} />
-        <View style={styles.actionLine} />
         <Action icon="trash-outline" label="Delete my CV" danger onPress={onDelete} busy={busy === 'delete'} />
       </FadeInUp>
 
@@ -241,53 +212,22 @@ Your CV, profile and skills baseline will be deleted too. Are you sure?`
   );
 }
 
-const SHEET_SHADOW = {
-  shadowColor: '#0B1B4D',
-  shadowOpacity: 0.1,
-  shadowRadius: 22,
-  shadowOffset: { width: 0, height: 10 },
-  elevation: 5,
-};
-
 const styles = StyleSheet.create({
-  topbar: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10, marginBottom: 26 },
-  sheetTitle: { fontFamily: font.extrabold, fontSize: 20, color: colors.text },
+  sheetTitle: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },
   sheetSub: { fontFamily: font.medium, fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 4, marginBottom: 16 },
-  eyebrow: { fontFamily: font.bold, fontSize: 12, letterSpacing: 1.6, color: colors.accent },
-  topTitle: { fontFamily: font.extrabold, fontSize: 28, color: colors.text, letterSpacing: -0.7, marginTop: 4 },
   stack: { position: 'relative' },
-  under: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    backgroundColor: '#FCFDFE',
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
   sheet: {
     backgroundColor: colors.bg,
-    borderRadius: 18,
+    borderRadius: 20,
     paddingHorizontal: 22,
-    paddingVertical: 26,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    ...SHEET_SHADOW,
+    paddingVertical: 28,
   },
   readyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 },
   readyText: { fontFamily: font.medium, fontSize: 13, color: colors.muted },
   actions: {
-    marginTop: 22,
-    backgroundColor: colors.bg,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    overflow: 'hidden',
+    marginTop: 24,
   },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 16 },
-  actionText: { fontFamily: font.semibold, fontSize: 15, color: colors.text },
-  actionLine: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 48 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 4, paddingVertical: 16 },
+  actionText: { fontFamily: font.medium, fontSize: 15, color: colors.text },
   meta: { fontFamily: font.regular, fontSize: 12, color: colors.faint, textAlign: 'center', marginTop: 14 },
 });

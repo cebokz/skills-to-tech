@@ -56,6 +56,12 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
         }
       }
       st.listed = urls.size;
+      // Closed adverts drop out of search results, so also re-check the active
+      // ones we hold (oldest-checked first, below) or they'd stay "active".
+      if (persist) {
+        const held = await bucket.db().collection('vacancyUrls').where('sourceId', '==', source.id).where('status', '==', 'active').get();
+        held.docs.forEach((d) => urls.add(d.get('url')));
+      }
       log(`[${source.id}] ${urls.size} advert URLs found`);
 
       // 2. details (new/changed first: unknown URLs before known ones)
@@ -64,6 +70,8 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
       known.sort((a, b) => (a[1] ? 1 : 0) - (b[1] ? 1 : 0) || (a[1]?.lastFetchedAt || 0) - (b[1]?.lastFetchedAt || 0));
 
       const inflight = new Set();
+      const gone = []; // known adverts whose page lost its posting data (closed)
+      let parsed = 0;
       for (const [url, seen] of known.slice(0, maxDetailsPerSource)) {
         if (outOfTime()) break;
         let res;
@@ -84,9 +92,11 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
         }
         const base = extractPosting(res.text, url, { descriptionSelector: source.descriptionSelector });
         if (!base || !base.title) {
-          st.other++;
+          if (seen?.vacancyId && source.missingPostingMeansClosed) gone.push([url, seen.vacancyId]);
+          else st.other++;
           continue;
         }
+        parsed++;
         const fp = bucket.fingerprint(base);
         if (seen && seen.fingerprint === fp) {
           await bucket.urlRef(url).set({ lastSeenAt: Date.now(), lastFetchedAt: Date.now() }, { merge: true });
@@ -114,6 +124,19 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
         if (inflight.size >= 3) await Promise.race(inflight);
       }
       await Promise.all(inflight);
+      // Withdrawing emails users who are chasing the job, so only trust "no
+      // posting data" when the same run parsed plenty of normal adverts - a
+      // site redesign or parser bug must not withdraw the whole bucket.
+      if (gone.length && parsed >= 10 && gone.length <= parsed) {
+        for (const [url, vacancyId] of gone) {
+          await bucket.markWithdrawn(vacancyId);
+          await bucket.urlRef(url).set({ status: 'withdrawn', lastSeenAt: Date.now(), lastFetchedAt: Date.now() }, { merge: true });
+          st.withdrawn++;
+        }
+      } else if (gone.length) {
+        st.other += gone.length;
+        st.errors.push(`${gone.length} known adverts had no posting data but only ${parsed} parsed - not withdrawing (check the parser)`);
+      }
       await healthRef.set({ id: source.id, name: source.name, enabled: true, note: source.note, lastRunAt: started, lastSuccessAt: Date.now(), lastError: st.errors[0] || null, lastStats: { ...st, errors: st.errors.length } }, { merge: true });
     } catch (e) {
       st.errors.push(e.message);

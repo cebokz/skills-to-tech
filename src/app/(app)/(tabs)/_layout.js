@@ -6,7 +6,8 @@
  *             a red dot shows on the tab when new jobs come in (lib/job-alerts.js)
  *   progress  "In progress" - skills being chased, counting down to completion
  *   settings  "Settings" - account, privacy, help, log out, delete account
- * The ribbon is designed for up to 5 tabs: give each an Ionicons "-outline" icon.
+ * The ribbon is designed for up to 5 tabs. Free certs is a page of its own, opened from the ribbon
+ * button top right (components/NewsButtons.js): give each an Ionicons "-outline" icon.
  * Add more tabs here as features are built.
  */
 import { Tabs } from 'expo-router';

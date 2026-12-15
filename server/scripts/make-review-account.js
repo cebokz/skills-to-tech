@@ -4,6 +4,7 @@
  *
  *   node scripts/make-review-account.js            (password stays the same if set)
  *   node scripts/make-review-account.js --new-password
+ *   node scripts/make-review-account.js "--password=<your choice>"
  *
  * Email = REVIEW_EMAIL in server/.env. Proof uploads are relaxed for this
  * account only (plan-routes.js), because a reviewer can't finish a course.
@@ -55,7 +56,12 @@ async function main() {
   const auth = getAuth();
   let user = await auth.getUserByEmail(EMAIL).catch(() => null);
   let password = null;
-  if (!user || process.argv.includes('--new-password')) {
+  // --password=<your choice>: set exactly this password (never stored in a file)
+  const chosen = (process.argv.find((a) => a.startsWith('--password=')) || '').slice('--password='.length);
+  if (chosen) {
+    if (chosen.length < 8) throw new Error('Password must be at least 8 characters.');
+    password = chosen;
+  } else if (!user || process.argv.includes('--new-password')) {
     // easy to type for a reviewer, still strong: Review-xxxx-xxxx-26
     password = `Review-${crypto.randomBytes(2).toString('hex')}-${crypto.randomBytes(2).toString('hex')}-26`;
   }

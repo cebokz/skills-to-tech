@@ -44,7 +44,9 @@ export async function hydrateOpportunities(uid) {
   if (saved && seq === shared.seq && !(shared.uid === uid && shared.data)) publish(uid, saved, { save: false });
 }
 
-const toState = (r) => ({ feed: r.feed, job: r.job, prefs: r.prefs, hasBaseline: r.hasBaseline !== false });
+// listFeedback: 'up' | 'down' once they answered "Do these jobs look right?",
+// null before; undefined from an older server (then the question stays hidden).
+const toState = (r) => ({ feed: r.feed, job: r.job, prefs: r.prefs, hasBaseline: r.hasBaseline !== false, listFeedback: r.listFeedback });
 
 /**
  * Fetch the feed and share it with every screen. Only the newest reply is
@@ -148,7 +150,14 @@ export function useOpportunities({ auto = true } = {}) {
     if (r.job) poll();
   };
 
-  return { ...state, reload: load, refresh, savePrefs, call };
+  /** One-time "Do these jobs look right for you?" answer. */
+  const sendFeedback = async (answer) => {
+    const r = await call('/opportunities/feedback', { method: 'POST', body: answer });
+    if (shared.uid === user.uid && shared.data) publish(user.uid, { ...shared.data, listFeedback: r.listFeedback });
+    return r;
+  };
+
+  return { ...state, reload: load, refresh, savePrefs, sendFeedback, call };
 }
 
 export const busy = (job) => ['queued', 'processing'].includes(job?.state);

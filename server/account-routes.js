@@ -19,6 +19,7 @@
  *   GET  /legal/privacy   Privacy Policy
  *   GET  /legal/terms     Terms of Use
  *   GET  /legal/support   Support / contact
+ *   GET  /legal/delete    How to delete your account (Google Play Delete account URL)
  * Plain words, POPIA-minded. Contact: SUPPORT_EMAIL (else MAIL_FROM's
  * address) and OPERATOR_NAME in server/.env. NOT legal advice - have the
  * texts reviewed before a public launch.
@@ -118,9 +119,9 @@ router.post(
 
 const contact = () => process.env.SUPPORT_EMAIL || (String(process.env.MAIL_FROM || '').match(/[^\s<>"]+@[^\s<>"]+/) || [''])[0];
 const operator = () => process.env.OPERATOR_NAME || APP_NAME;
-const UPDATED = '5 December 2026';
-const TERMS_VERSION = '2026-12-05'; // = UPDATED; bump both when the Terms or Privacy Policy change
-const SHARE_WORDING_VERSION = '2026-12-05'; // bump when the app's share-consent text changes
+const UPDATED = '13 December 2026';
+const TERMS_VERSION = '2026-12-13'; // = UPDATED; bump both when the Terms or Privacy Policy change
+const SHARE_WORDING_VERSION = '2026-12-13'; // 2026-12-13: recruiter dashboard (search, learning progress, AI matching) // bump when the app's share-consent text changes
 
 function page(title, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -149,15 +150,16 @@ router.get('/legal/privacy', (req, res) =>
 <h2>Why we use it</h2><ul>
 <li>To read your CV and show your skills.</li><li>To match you with tech jobs and recommend courses.</li>
 <li>To check your certificates and make CVs tailored to a job.</li>
-<li>If you agree: to share your CV with employers or recruiters about opportunities.</li>
+<li>If you agree: to let recruiters and employers we invite find you, see your profile and learning progress, and view your CV about opportunities.</li>
 <li>To email you about new matching jobs, jobs closing soon, and jobs that close (you can turn these off in Settings).</li>
 <li>To keep your account safe and fix problems.</li></ul>
-<p>We never sell your information, and we never share your CV with employers unless you turn that on.</p>
+<p>We never share your CV with employers unless you turn that on.</p>
 <h2>Who helps us (service providers)</h2><ul>
 <li><b>AI processing - DeepSeek.</b> With your permission (asked in the app before your first CV upload), the text of your CV and certificates, and job details, are sent to DeepSeek's AI service to read your skills, check certificates and tailor your CV. DeepSeek may process this outside South Africa. You can withdraw permission by deleting your CV or your account.</li>
+<li><b>AI processing - Anthropic (only if you share your CV with recruiters).</b> When a recruiter looks for people for a job, a summary of your profile and CV, with your name, email, phone number, ID number and links removed, is sent to Anthropic's Claude AI to rank and assess candidates against that job. Anthropic may process this outside South Africa. Turning off <b>Share my CV with recruiters</b> stops this.</li>
 <li><b>Google Firebase / Google Cloud</b> stores your account and data and runs our servers (United States).</li>
 <li><b>Our email provider</b> sends the emails we send you.</li>
-<li><b>Employers and recruiters - only if you say yes.</b> When you sign up (or later in Settings) you can choose <b>Share my CV with recruiters</b>. It is off unless you say yes. If it is on, we may send your CV, name, email, skills and finished courses to employers or recruiters who have a job that may suit you. They may contact you directly. Once they have your CV, their own privacy policy applies to it. You can turn this off at any time; we then stop sharing it from that moment (we cannot take back a CV already sent).</li>
+<li><b>Employers and recruiters - only if you say yes.</b> When you sign up (or later in Settings) you can choose <b>Share my CV with recruiters</b>. It is off unless you say yes. If it is on, recruiters and employers we invite can find you in searches and see your profile <b>without your contact details</b>: your first name and surname initial, headline, town, experience, skills, job titles, qualifications, courses you have finished or are doing on ${esc(APP_NAME)}, the kinds of jobs you are working towards, and when you last used the app. If they open your full CV, they also see your full name, email and phone number, and we keep a record each time this happens. They may contact you directly. Once they have your CV, their own privacy policy applies to it. You can turn this off at any time; we then stop sharing from that moment (we cannot take back a CV already opened or downloaded).</li>
 <li><b>Job adverts</b> come from public job websites. When you tap Apply, you go to the employer's own website, which has its own privacy policy.</li></ul>
 <p>Some of these providers are outside South Africa. We only share what they need to do their job.</p>
 <h2>How long we keep it</h2>
@@ -186,7 +188,7 @@ router.get('/legal/terms', (req, res) =>
 <li>One account per person. Keep your password safe; you are responsible for what happens in your account. Tell us straight away if you think someone else used it.</li></ul>
 <h2>3. Your content</h2><ul>
 <li>Your content is your CV, photo, certificates, links and anything else you add. You keep ownership of it.</li>
-<li>You give us permission to store and use it only to run the app for you, as our <a href="privacy">Privacy Policy</a> explains. This includes sending it to our AI provider after you agree in the app.</li>
+<li>You give us permission to store and use it to run the app for you and, if you say yes, to share it with recruiters (section 6), as our <a href="privacy">Privacy Policy</a> explains. This includes sending it to our AI provider after you agree in the app.</li>
 <li>Only add content that is true and that you have the right to use. Never upload someone else's CV or certificates, fake certificates, or anything illegal, harmful or offensive.</li>
 <li>Links you add (for example GitHub) must be your own work and safe to open.</li></ul>
 <h2>4. AI results</h2>
@@ -195,9 +197,9 @@ router.get('/legal/terms', (req, res) =>
 <p>Job adverts, courses and Apply links belong to other websites. We do not control them and we are not responsible for their content, costs, or decisions. Always check the details on the employer's or course provider's own website. Never pay anyone to get a job; tell us if an advert asks you to.</p>
 <h2>6. Sharing your CV with recruiters (optional - you can take it back)</h2><ul>
 <li>This is your choice. It is off unless you tick <b>Yes, share my CV with recruiters</b> when you sign up, or turn on <b>Share my CV with recruiters</b> in Settings.</li>
-<li>If it is on, we may send your CV, name, email, skills and finished courses to employers or recruiters who have opportunities that may suit you, and they may contact you.</li>
+<li>If it is on, recruiters and employers we invite can find you, see your profile and learning progress (courses finished or in progress, and the kinds of jobs you are working towards), and open your CV with your name, email and phone number. They may contact you. Our <a href="privacy">Privacy Policy</a> lists exactly what they see and that an AI (Anthropic's Claude) helps them rank candidates, without your contact details.</li>
 <li>Employers make their own decisions. We are not responsible for what they do with your CV or how they treat you, and their own privacy policy applies once they have it.</li>
-<li><b>You can withdraw your consent at any time</b>: Settings &rarr; turn off <b>Share my CV with recruiters</b>. We stop sharing from that moment, but we cannot take back a CV already sent. Saying no or withdrawing never affects anything else in the app.</li></ul>
+<li><b>You can withdraw your consent at any time</b>: Settings &rarr; turn off <b>Share my CV with recruiters</b>. We stop sharing from that moment, but we cannot take back a CV already opened or downloaded. Saying no or withdrawing never affects anything else in the app.</li></ul>
 <h2>7. Fair use</h2>
 <p>Do not misuse the app. For example: do not try to break, overload or hack it; do not copy our job data or content in bulk or with automated tools; do not pretend to be someone else; do not use it to send spam. We may limit, suspend or close an account that breaks these terms, and we will tell you why where we can.</p>
 <h2>8. Cost</h2>
@@ -215,6 +217,34 @@ router.get('/legal/terms', (req, res) =>
 <h2>14. Apple and Google</h2>
 <p>If you got the app from the Apple App Store or Google Play, these terms are between you and us, not Apple or Google. Apple and Google are not responsible for the app or its support. Their store rules also apply to you.</p>
 <h2>15. Contact</h2><p>${mail()}</p>`,
+    ),
+  ),
+);
+
+// Google Play "Delete account URL": steps first, then what is deleted / kept.
+router.get('/legal/delete', (req, res) =>
+  res.type('html').send(
+    page(
+      'Delete your account',
+      `<p>This page explains how to delete your ${esc(APP_NAME)} account and the data linked to it. ${esc(APP_NAME)} is made by ${esc(operator())}.</p>
+<h2>Delete it in the app (fastest)</h2><ol>
+<li>Open ${esc(APP_NAME)} and sign in.</li>
+<li>Go to <b>My CV</b> and tap the <b>gear icon</b> (Settings).</li>
+<li>Tap <b>Delete my account</b> and confirm.</li></ol>
+<p>Your account is deleted straight away.</p>
+<h2>Can't use the app?</h2>
+<p>Email ${mail()} from the email address on your account, with the subject <b>Delete my account</b>. We will delete it within 7 days and email you when it is done.</p>
+<h2>What is deleted</h2><ul>
+<li>Your account: name, username, email address and password.</li>
+<li>Your CV file, its text, your photo and your skills.</li>
+<li>Your job plans: shortlisted jobs, courses, uploaded certificates, links, tailored CVs, ratings and application results.</li>
+<li>Your settings and consent choices.</li></ul>
+<h2>What is kept, and for how long</h2><ul>
+<li>Backups and server logs are removed within <b>30 days</b>.</li>
+<li>If you turned on <b>Share my CV with recruiters</b>, a CV already sent to an employer or recruiter is held by them under their own privacy policy. We cannot take it back.</li></ul>
+<h2 id="some-data">Delete only some data</h2>
+<p>You can delete just your CV (and the skills and job plans made from it) without deleting your account: in the app, open <b>My CV</b> and delete or replace it.</p>
+<p><a href="privacy">Privacy Policy</a> &middot; <a href="terms">Terms and Conditions</a> &middot; <a href="support">Support</a></p>`,
     ),
   ),
 );

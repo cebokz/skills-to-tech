@@ -25,8 +25,8 @@ const SOURCES = [
     id: 'careers24',
     name: 'Careers24',
     kind: 'job board',
-    enabled: true,
-    note: 'robots.txt allows general crawlers (blocks only named bots). JSON-LD JobPosting with validThrough.',
+    enabled: false,
+    note: 'Disabled: refuses SkillsToTechBot with HTTP 403 since 2026-12-01. Not worked around. Revisit with a partner feed.',
     listingUrl: (kw, page) =>
       `https://www.careers24.com/jobs/kw-${encodeURIComponent(kw.toLowerCase().replace(/\s+/g, '-'))}/${page > 1 ? `?page=${page}` : ''}`,
     parseListing(html, base) {
@@ -57,6 +57,9 @@ const SOURCES = [
       return [...urls];
     },
     descriptionSelector: '.job-details',
+    // Closed adverts still return 200 but drop their JobPosting JSON-LD. (The
+    // "This job is expired" banner is in every page's template - not a signal.)
+    missingPostingMeansClosed: true,
   },
   {
     id: 'pnet',

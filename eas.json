@@ -9,7 +9,8 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://us-central1-eduapp-5aa3d.cloudfunctions.net/s2tApi"
-      }
+      },
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
@@ -18,13 +19,18 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://us-central1-eduapp-5aa3d.cloudfunctions.net/s2tApi"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_URL": "https://us-central1-eduapp-5aa3d.cloudfunctions.net/s2tApi"
-      }
+      },
+      "android": {
+        "credentialsSource": "local"
+      },
+      "channel": "production"
     }
   },
   "submit": {

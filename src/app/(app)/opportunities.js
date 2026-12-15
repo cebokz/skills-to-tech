@@ -48,7 +48,7 @@ export default function Opportunities() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
-  sub: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.muted },
+  sub: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: colors.muted },
   dirs: { fontFamily: font.medium, fontSize: 13, lineHeight: 19, color: colors.text, marginTop: 8 },
-  sheetTitle: { fontFamily: font.extrabold, fontSize: 22, color: colors.text, marginTop: 6, marginBottom: 16 },
+  sheetTitle: { fontFamily: font.extrabold, fontSize: 18, color: colors.text, marginTop: 6, marginBottom: 16 },
 });

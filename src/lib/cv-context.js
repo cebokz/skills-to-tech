@@ -18,14 +18,15 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { readCache, writeCache } from './disk-cache';
 import { File } from 'expo-file-system';
 import * as LegacyFS from 'expo-file-system/legacy';
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
+import { ask } from '../components/Ask';
 import { api } from './api';
 import { legalUrl } from '../config';
 import { useAuth } from './auth-context';
 
 const CvContext = createContext(null);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const MIME = {
+export const MIME = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   txt: 'text/plain',
@@ -46,7 +47,7 @@ function bytesToBase64(bytes) {
  * (file URIs differ between Android/iOS and pickers). Logs each failure to
  * the Expo terminal; if all fail, the error says why.
  */
-async function readBase64(asset) {
+export async function readBase64(asset) {
   if (asset.base64) return asset.base64; // camera already gave us the data
   const uri = asset.uri;
   const tries = [
@@ -71,17 +72,20 @@ async function readBase64(asset) {
 
 /**
  * Apple 5.1.2(i): ask before a CV goes to the third-party AI service.
- * Resolves true when the user taps "I agree". Asked once per account.
+ * Resolves true when the user taps "Yes, go ahead". Asked once per account.
+ * Owner 2026-12-09: keep it short - just ask. It must still say the CV goes
+ * to an OUTSIDE AI service (Apple); the provider's name and where it is
+ * processed are in the Privacy Policy, one tap away.
  */
 const askAiConsent = () =>
   new Promise((resolve) =>
-    Alert.alert(
-      'Before we read your CV',
-      'To find your skills, match jobs and tailor your CV, we send the text of your CV (and later your certificates) to an AI service, DeepSeek. It may be processed outside South Africa. We never sell your information.',
+    ask(
+      'Can we read your CV?',
+      'We use an outside AI service to find your skills and match you to jobs. See our Privacy Policy for how your information is protected.',
       [
         { text: 'Privacy Policy', onPress: () => (Linking.openURL(legalUrl('privacy')).catch(() => {}), resolve(false)) },
         { text: 'Not now', style: 'cancel', onPress: () => resolve(false) },
-        { text: 'I agree', onPress: () => resolve(true) },
+        { text: 'Yes, go ahead', onPress: () => resolve(true) },
       ],
       { cancelable: false },
     ),
@@ -315,6 +319,12 @@ export function CvProvider({ children }) {
     /** Add a course to a job any time: a skipped skill, an edge course or your own (name + optional link). */
     addJobCourse: async (vacancyId, name, url = '') => {
       const r = await call(`/plan/${vacancyId}/courses`, { body: { name, url } });
+      applyGoal(r.goal);
+      return r;
+    },
+    /** Take one unfinished course off a job on In progress (it can be added again later). */
+    removeJobCourse: async (vacancyId, key) => {
+      const r = await call(`/plan/${vacancyId}/courses/${encodeURIComponent(key)}`, { method: 'DELETE', nextBuild: true });
       applyGoal(r.goal);
       return r;
     },

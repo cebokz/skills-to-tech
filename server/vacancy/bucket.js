@@ -29,7 +29,11 @@ const today = () => new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10)
 const urlRef = (url) => db().doc(`vacancyUrls/${sha(url)}`);
 
 /** Content fingerprint: unchanged adverts are not re-analysed. */
-const fingerprint = (base) => sha([base.title, base.employer, base.validThrough, base.description].join('|'));
+// Boards put countdowns in the ad block ("Expires in 28 days"); left in, the
+// fingerprint changes daily and every known advert is re-analysed by the AI.
+const VOLATILE_LINE = /^\s*(expires? (in \d+ \w+|today|tomorrow)|closes? (in \d+ \w+|today|tomorrow)|posted \d+ \w+ ago|\d+ (views?|applicants?|applications?)|read (more|less))\s*$/gim;
+const fingerprint = (base) =>
+  sha([base.title, base.employer, base.validThrough, String(base.description || '').replace(VOLATILE_LINE, '').replace(/\n+/g, '\n').trim()].join('|'));
 
 /** Canonical identity used for de-duplication across sources (spec §11). */
 function canonicalKey(base, analysis, closingDate) {
@@ -98,6 +102,8 @@ async function upsertVacancy({ source, base, analysis, fp }) {
     closingDateSource: qa.closingDateSource,
     datePosted: base.datePosted,
     advertUrl: base.url,
+    // the full advert text, for the app's job page (app/(app)/job-spec) - owner 2026-12-15
+    description: String(base.description || '').slice(0, 12000),
     applyUrl: base.url, // applications go through the original advert
     status: qa.status,
     statusReasons: qa.reasons,
@@ -150,7 +156,8 @@ const dbVersion = async () => (await db().doc('vacancyMeta/state').get()).get('d
 
 /** Active vacancies (optionally only those closing on/after a date). */
 async function activeVacancies(minClosingDate) {
-  const all = (await db().collection('vacancies').where('status', '==', 'active').get()).docs.map((d) => d.data());
+  // recruiter jobs are preview-only for now (recruiter-jobs.js): never in anyone's normal list
+  const all = (await db().collection('vacancies').where('status', '==', 'active').get()).docs.map((d) => d.data()).filter((v) => !v.previewOnly);
   return minClosingDate ? all.filter((v) => (v.closingDate || '') >= minClosingDate) : all;
 }
 

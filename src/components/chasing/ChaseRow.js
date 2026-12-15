@@ -27,7 +27,7 @@ export default function ChaseRow({ item, editable, onComplete, onRemove, delay =
     setBusy('complete');
     haptic.tap();
     Animated.timing(fill, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    Animated.spring(tick, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 12 }).start();
+    Animated.spring(tick, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 0 }).start();
     try {
       await new Promise((r) => setTimeout(r, 450)); // let the moment land
       haptic.success();
@@ -88,9 +88,9 @@ export default function ChaseRow({ item, editable, onComplete, onRemove, delay =
 
 const styles = StyleSheet.create({
   row: { paddingVertical: 16, paddingHorizontal: 16 },
-  line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  line: { borderBottomWidth: 1, borderBottomColor: colors.border },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-  name: { flex: 1, fontFamily: font.bold, fontSize: 16, color: colors.text },
+  name: { flex: 1, fontFamily: font.bold, fontSize: 15, color: colors.text },
   tick: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.field, overflow: 'hidden' },
   fill: { height: 6, width: '100%', borderRadius: 3, backgroundColor: colors.primary, transformOrigin: 'left' },
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 999,
+    borderRadius: 8,
     paddingVertical: 12,
   },
   doneText: { fontFamily: font.bold, fontSize: 14, color: colors.text },

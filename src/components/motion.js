@@ -1,6 +1,6 @@
 /**
  * Small motion helpers shared by screens.
- *   <FadeInUp delay={120}>  - content rises 14px and fades in on mount
+ *   <FadeInUp delay={120}>  - content fades in on mount, quickly, without floating
  *                             (stagger delays to choreograph a screen).
  *   useTilt()               - phone tilt as Animated values (-1..1) for
  *                             parallax; smoothed with springs.
@@ -18,8 +18,8 @@ export function FadeInUp({ delay = 0, children, style }) {
   useEffect(() => {
     Animated.timing(v, {
       toValue: 1,
-      delay,
-      duration: 650,
+      delay: Math.min(delay * 0.3, 120), // quick: the page is there, it doesn't drift in
+      duration: 180,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -30,7 +30,7 @@ export function FadeInUp({ delay = 0, children, style }) {
         style,
         {
           opacity: v,
-          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
+          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [4, 0] }) }],
         },
       ]}
     >

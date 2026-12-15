@@ -50,9 +50,12 @@ async function saveOriginal(uid, docId, buffer, ext, contentType) {
 async function setDocument(uid, meta) {
   const ref = db().doc(`cvDocuments/${uid}`);
   const old = (await ref.get()).data();
-  await ref.set(meta);
-  // Only the current original is kept; the replaced file is deleted.
-  if (old?.storagePath && old.storagePath !== meta.storagePath) {
+  // The FIRST upload is kept too (owner 2026-12-13: recruiters see the initial CV next to the
+  // current one, "this keeps the CV honest"). Records from before this change: their first is unknown.
+  const first = old ? old.first || null : { ...meta };
+  await ref.set({ ...meta, first });
+  // Files in between are deleted; the first and the current stay. wipeCv removes all of them.
+  if (old?.storagePath && old.storagePath !== meta.storagePath && old.storagePath !== first?.storagePath) {
     await bucket().file(old.storagePath).delete({ ignoreNotFound: true }).catch(() => {});
   }
 }

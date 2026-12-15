@@ -123,14 +123,61 @@ function unlockAt(items, perWeek) {
   return out;
 }
 
-/** Broad, cheap shortlist (retrieval is NOT the matching decision). */
-function shortlist(vacancies, candidate, directions) {
+/**
+ * Years of work from the CV's dates, when the profile has no total
+ * ("August 2019 - September 2019" -> 0). No work history at all -> 0 (a
+ * school leaver). Jobs listed but none dated -> 1 (owner 2026-12-09: a
+ * matric leaver and someone with one undated job were shown senior roles).
+ */
+function yearsFromWork(work) {
+  if (!work.length) return 0;
+  const now = new Date().getFullYear();
+  let known = false;
+  let total = 0;
+  for (const w of work) {
+    const [start, end] = w.period.split(' - ');
+    const s = Number((String(start).match(/\b(19|20)\d{2}\b/) || [])[0]);
+    if (!s) continue;
+    const e = /present/i.test(end || '') ? now : Number((String(end).match(/\b(19|20)\d{2}\b/) || [])[0]) || s;
+    known = true;
+    total += Math.max(0, e - s);
+  }
+  return known ? Math.min(total, 50) : 1;
+}
+
+/**
+ * Most years of experience a vacancy makes mandatory (0 = none stated).
+ * A range counts from its low end: "1-4 years" -> 1, not 4.
+ */
+const requiredYears = (v) =>
+  Math.max(
+    0,
+    ...v.requirements
+      .filter((r) => r.necessity === 'mandatory' && r.kind === 'experience')
+      .map((r) => {
+        const range = String(r.text || '').match(/(\d+)\s*(?:-|–|—|to)\s*\d+\s*(?:\+\s*)?(?:years|yrs)/i);
+        return range ? Number(range[1]) : Number(r.years) || 0;
+      }),
+  );
+
+/**
+ * Broad, cheap shortlist (retrieval is NOT the matching decision).
+ * Jobs asking for far more years than the person has go to the back (owner
+ * 2026-12-09: a graduate got 0 jobs because senior roles filled all 40
+ * places and the graduate/junior jobs were never compared). They are still
+ * compared when there aren't enough other jobs.
+ * keep: vacancyIds the person has on In progress - always compared, so a
+ * job they are working towards never drops out of their list.
+ */
+function shortlist(vacancies, candidate, directions, keep = new Set()) {
   const occRank = new Map(directions.map((d, i) => [d.name, i]));
+  const years = candidate.yearsExperience ?? yearsFromWork(candidate.work);
   const scored = vacancies.map((v) => {
     const words = `${v.title} ${v.requirements.map((r) => r.text).join(' ')} ${(v.responsibilities || []).join(' ')}`.toLowerCase().split(/[^a-z0-9+#]+/);
     const overlap = new Set(words.filter((w) => candidate.words.has(w))).size;
     const occ = occRank.has(v.occupation) ? 10 - occRank.get(v.occupation) : 0;
-    return { v, score: occ * 3 + overlap };
+    const tooSenior = years !== null && requiredYears(v) > years + 2;
+    return { v, score: (keep.has(v.vacancyId) ? 1e6 : 0) + occ * 3 + overlap - (tooSenior ? 1000 : 0) };
   });
   scored.sort((a, b) => b.score - a.score || a.v.vacancyId.localeCompare(b.v.vacancyId));
   return scored.slice(0, SHORTLIST).map((s) => s.v);
@@ -168,8 +215,18 @@ async function generateOpportunities(uid, { onStep = () => {} } = {}) {
 
   onStep('checking live vacancies');
   const today = bucket.today();
-  const [vacancies, dbVersion, resourceOk] = await Promise.all([bucket.activeVacancies(addDays(today, 14)), bucket.dbVersion(), resourceStatus()]);
-  const short = shortlist(vacancies, candidate, directions);
+  const [allActive, dbVersion, resourceOk] = await Promise.all([bucket.activeVacancies(), bucket.dbVersion(), resourceStatus()]);
+  const vacancies = allActive.filter((v) => (v.closingDate || '') >= addDays(today, 14));
+  // Jobs are only ever ADDED to a list (owner 2026-12-09): a job leaves it
+  // only when it has closed, been taken down or expired - i.e. it is no
+  // longer an active vacancy, or its closing date has passed. Jobs still
+  // open are compared again (fresh label/hours) when they can be; otherwise
+  // the card from the last list is kept as it was.
+  const stillOpen = new Set(allActive.filter((v) => !v.closingDate || v.closingDate >= today).map((v) => v.vacancyId));
+  const carried = (prev?.items || []).filter((o) => stillOpen.has(o.vacancyId) && (!o.closingDate || o.closingDate >= today));
+  const carriedIds = new Set(carried.map((o) => o.vacancyId));
+  const inProgress = new Set((userSnap.get('shortlist') || []).map((j) => j.vacancyId));
+  const short = shortlist(vacancies, candidate, directions, new Set([...inProgress, ...carriedIds]));
 
   onStep('comparing you with each vacancy');
   const ctx = {
@@ -199,7 +256,13 @@ async function generateOpportunities(uid, { onStep = () => {} } = {}) {
         excluded[key] = (excluded[key] || 0) + 1;
       }
     });
-    return { items: rank(included).slice(0, 50), excluded, included: included.length };
+    // Old jobs stay (fresh card if it was compared again and still fits);
+    // new jobs fill the list up to 50 - the cap never pushes an old job out.
+    const freshIds = new Set(included.map((o) => o.vacancyId));
+    const ranked = rank([...included, ...carried.filter((o) => !freshIds.has(o.vacancyId))]);
+    let room = Math.max(0, 50 - ranked.filter((o) => carriedIds.has(o.vacancyId)).length);
+    const items = ranked.filter((o) => carriedIds.has(o.vacancyId) || room-- > 0);
+    return { items, excluded, included: included.length };
   }
   const base = {
     methodVersion: METHOD_VERSION,
@@ -347,4 +410,4 @@ async function runRefresh(uid) {
   }
 }
 
-module.exports = { generateOpportunities, startRefresh, runRefresh, buildCandidate, discover, matchOne, oppRef, jobRef, userRef, METHOD_VERSION };
+module.exports = { generateOpportunities, startRefresh, runRefresh, buildCandidate, discover, matchOne, shortlist, oppRef, jobRef, userRef, METHOD_VERSION };

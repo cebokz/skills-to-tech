@@ -5,18 +5,20 @@
  *   api(path, { method, body, token, timeout })
  *     body: a plain object (sent as JSON), FormData, or raw bytes (Uint8Array/ArrayBuffer)
  *     headers: extra request headers
+ *     nextBuild: this route isn't deployed yet (see config.js apiBaseUrl)
  *     timeout: ms, default 20s (CV reading passes a longer one)
  */
 import { apiBaseUrl } from '../config';
 
-export async function api(path, { method = 'POST', body, token, timeout = 20000, headers: extra = {} } = {}) {
+export async function api(path, { method = 'POST', body, token, timeout = 20000, headers: extra = {}, nextBuild = false } = {}) {
+  const base = apiBaseUrl({ nextBuild });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   const isRaw = body instanceof ArrayBuffer || ArrayBuffer.isView(body);
   let res;
   try {
-    res = await fetch(`${apiBaseUrl()}${path}`, {
+    res = await fetch(`${base}${path}`, {
       method,
       cache: 'no-store', // always fresh: this is live, per-user data
       headers: {
@@ -31,7 +33,7 @@ export async function api(path, { method = 'POST', body, token, timeout = 20000,
   } catch (e) {
     // In development, say exactly which address failed so it can be fixed.
     if (__DEV__) console.warn(`[api] ${method} ${path} failed to send:`, e?.message || e);
-    const where = __DEV__ ? ` (${apiBaseUrl()}${path}: ${e?.name === 'AbortError' ? 'timed out' : e?.message || 'failed'})` : '';
+    const where = __DEV__ ? ` (${base}${path}: ${e?.name === 'AbortError' ? 'timed out' : e?.message || 'failed'})` : '';
     throw new Error(`Could not reach the server. Check your internet and try again.${where}`);
   } finally {
     clearTimeout(timer);

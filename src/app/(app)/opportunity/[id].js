@@ -23,7 +23,7 @@
  * today's job list, the page is built from the saved plan instead.
  */
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -71,31 +71,6 @@ function PlanCard({ plan, applyUrl }) {
   );
 }
 
-/** One requirement to check, with "Yes, I have this" when the person can confirm it. */
-function ConfirmRow({ item, onConfirm, done }) {
-  return (
-    <View style={styles.confirmRow}>
-      <Text style={[styles.bulletText, { flex: 1 }]}>{`•  ${item.requirement}`}</Text>
-      {done ? (
-        <View style={styles.confirmDone}>
-          <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-          <Text style={styles.confirmDoneText}>Confirmed</Text>
-        </View>
-      ) : item.canConfirm ? (
-        <Pressable
-          onPress={() => onConfirm(item.requirement)}
-          hitSlop={8}
-          style={styles.confirmBtn}
-          accessibilityRole="button"
-          accessibilityLabel={`Yes, I have ${item.requirement}`}
-        >
-          <Text style={styles.confirmBtnText}>I have this</Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
 export default function OpportunityDetail() {
   const { id } = useLocalSearchParams();
   const { user } = useAuth();
@@ -125,37 +100,6 @@ export default function OpportunityDetail() {
       .catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
-
-  // "Yes, I have this": counts the requirement as met (server re-ranks the list)
-  const [confirmed, setConfirmed] = useState(() => new Set());
-  function confirmReq(requirement) {
-    Alert.alert(
-      'Do you have this?',
-      `"${requirement}"
-
-Only say yes if it's true. Employers may ask you for an example or proof.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Yes, I have this',
-          onPress: async () => {
-            haptic.tap();
-            setConfirmed((c) => new Set(c).add(requirement));
-            try {
-              await call('/opportunities/confirm', { body: { requirement } });
-            } catch (e) {
-              setConfirmed((c) => {
-                const n = new Set(c);
-                n.delete(requirement);
-                return n;
-              });
-              setError(e.message);
-            }
-          },
-        },
-      ],
-    );
-  }
 
   async function openAdvert() {
     haptic.tap();
@@ -304,7 +248,7 @@ Only say yes if it's true. Employers may ask you for an example or proof.`,
                   <View style={{ marginTop: 10 }}>
                     <Text style={styles.lineTitle}>Please check you meet:</Text>
                     {o.outstandingMandatory.map((m, i) => (
-                      <ConfirmRow key={i} item={m} onConfirm={confirmReq} done={confirmed.has(m.requirement)} />
+                      <Text key={i} style={styles.bulletText}>{`•  ${m.requirement}`}</Text>
                     ))}
                   </View>
                 ) : null}
@@ -312,7 +256,7 @@ Only say yes if it's true. Employers may ask you for an example or proof.`,
                   <View style={{ marginTop: 10 }}>
                     <Text style={styles.lineTitle}>{"Your CV doesn't show these yet - make sure you can show them:"}</Text>
                     {o.toConfirm.map((m, i) => (
-                      <ConfirmRow key={i} item={m} onConfirm={confirmReq} done={confirmed.has(m.requirement)} />
+                      <Text key={i} style={styles.bulletText}>{`•  ${m.requirement}`}</Text>
                     ))}
                   </View>
                 ) : null}
@@ -357,45 +301,40 @@ Only say yes if it's true. Employers may ask you for an example or proof.`,
 }
 
 const styles = StyleSheet.create({
-  confirmRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
-  confirmBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.primarySoft },
-  confirmBtnText: { fontFamily: font.bold, fontSize: 13, color: colors.primary },
-  confirmDone: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  confirmDoneText: { fontFamily: font.semibold, fontSize: 13, color: colors.success },
   safe: { flex: 1, backgroundColor: colors.canvas },
-  scroll: { padding: 20, paddingTop: 4, paddingBottom: 48 },
+  scroll: { padding: 16, paddingTop: 4, paddingBottom: 48 },
   label: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.4, color: colors.accent },
-  title: { fontFamily: font.extrabold, fontSize: 28, lineHeight: 33, color: colors.text, letterSpacing: -0.6, marginTop: 6 },
-  employer: { fontFamily: font.semibold, fontSize: 15, color: '#344054', marginTop: 6 },
+  title: { fontFamily: font.extrabold, fontSize: 21, lineHeight: 25, color: colors.text, letterSpacing: -0.6, marginTop: 6 },
+  employer: { fontFamily: font.semibold, fontSize: 14, color: '#344054', marginTop: 6 },
   meta: { fontFamily: font.medium, fontSize: 14, color: colors.muted, marginTop: 4 },
   card: {
     backgroundColor: colors.bg,
-    borderRadius: 22,
+    borderRadius: 12,
     padding: 20,
     marginTop: 20,
     marginBottom: 6,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
   },
   cardTitle: { fontFamily: font.bold, fontSize: 14, color: colors.text, marginBottom: 12 },
-  summary: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: '#344054', marginTop: 14 },
+  summary: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: '#344054', marginTop: 14 },
   section: { marginTop: 24 },
   h2: { fontFamily: font.bold, fontSize: 12, letterSpacing: 1.2, color: colors.muted, marginBottom: 12 },
   line: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  lineTitle: { fontFamily: font.semibold, fontSize: 15, color: colors.text },
+  lineTitle: { fontFamily: font.semibold, fontSize: 14, color: colors.text },
   lineWhy: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 4 },
-  body: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: '#344054' },
-  learn: { backgroundColor: colors.bg, borderRadius: 18, padding: 16, marginBottom: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  learnName: { fontFamily: font.extrabold, fontSize: 16, color: colors.text },
+  body: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: '#344054' },
+  learn: { backgroundColor: colors.bg, borderRadius: 12, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: colors.border },
+  learnName: { fontFamily: font.extrabold, fontSize: 15, color: colors.text },
   hours: { fontFamily: font.medium, fontSize: 14, color: colors.text, marginTop: 8 },
   maybe: { fontFamily: font.medium, fontSize: 13, color: colors.primary, marginTop: 6 },
   res: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   resText: { flex: 1, fontFamily: font.semibold, fontSize: 14, color: colors.primary },
-  total: { fontFamily: font.bold, fontSize: 15, color: colors.text, marginTop: 6 },
+  total: { fontFamily: font.bold, fontSize: 14, color: colors.text, marginTop: 6 },
   bulletText: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: '#344054', marginTop: 2 },
-  deadline: { fontFamily: font.extrabold, fontSize: 20, color: colors.text },
+  deadline: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },
   advert: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14 },
-  advertText: { fontFamily: font.bold, fontSize: 15, color: colors.primary },
+  advertText: { fontFamily: font.bold, fontSize: 14, color: colors.primary },
   planEyebrow: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.4, color: colors.accent, marginBottom: 10 },
   planNote: { fontFamily: font.medium, fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 10 },
 });

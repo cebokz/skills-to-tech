@@ -87,12 +87,12 @@ export default function PlanLayer({ plan }) {
 }
 
 const styles = StyleSheet.create({
-  headline: { fontFamily: font.extrabold, fontSize: 18, lineHeight: 24, color: colors.text, marginBottom: 14 },
+  headline: { fontFamily: font.extrabold, fontSize: 16, lineHeight: 21, color: colors.text, marginBottom: 14 },
   list: { gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: '#C8D0DC', alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.success, borderColor: colors.success },
   boxPending: { backgroundColor: '#FFF6E8', borderColor: '#F79009' },
-  name: { fontFamily: font.semibold, fontSize: 15, lineHeight: 20, color: colors.text },
+  name: { fontFamily: font.semibold, fontSize: 14, lineHeight: 19, color: colors.text },
   sub: { fontFamily: font.regular, fontSize: 13, color: colors.muted, marginTop: 1 },
 });

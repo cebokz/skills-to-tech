@@ -27,6 +27,7 @@ import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View 
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useCv } from '../../lib/cv-context';
+import { showFutureCv } from '../../lib/future-cv';
 import { Button, Message, haptic } from '../ui';
 import { colors, font } from '../../theme';
 
@@ -81,10 +82,11 @@ export default function ShortlistPanel({ vacancyId, onClose, preselect = [] }) {
       setSaved(r || { courses: picked.length, daysLeft: null });
       setPhase('saved');
       haptic.success();
-      Animated.spring(tick, { toValue: 1, useNativeDriver: true, speed: 12, bounciness: 14 }).start();
+      Animated.spring(tick, { toValue: 1, useNativeDriver: true, speed: 12, bounciness: 0 }).start();
       setTimeout(() => {
         onClose?.();
-        router.navigate('/progress');
+        if (picked?.length) showFutureCv(picked[0]); // first, the CV these courses will give you (locked)
+        else router.navigate('/progress');
       }, 2600);
     } catch (e) {
       loop.stop();
@@ -268,7 +270,7 @@ export default function ShortlistPanel({ vacancyId, onClose, preselect = [] }) {
 }
 
 const styles = StyleSheet.create({
-  panel: { marginTop: 16, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  panel: { marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.border },
   center: { alignItems: 'center', gap: 10, paddingVertical: 18 },
   h: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.4, color: colors.faint, marginBottom: 10 },
   list: { gap: 12 },
@@ -278,30 +280,30 @@ const styles = StyleSheet.create({
   boxPending: { backgroundColor: '#FFF6E8', borderColor: '#F79009' },
   boxCheck: { borderColor: '#F79009' },
   bang: { fontFamily: font.extrabold, fontSize: 13, color: '#B54708' },
-  name: { fontFamily: font.semibold, fontSize: 15, lineHeight: 20, color: colors.text },
+  name: { fontFamily: font.semibold, fontSize: 14, lineHeight: 19, color: colors.text },
   sub: { fontFamily: font.regular, fontSize: 13, color: colors.muted, marginTop: 1 },
-  add: { borderWidth: 1, borderColor: colors.primary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  add: { borderWidth: 1, borderColor: colors.primary, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   addOn: { backgroundColor: '#FFF6E8', borderColor: '#F79009' },
   addText: { fontFamily: font.bold, fontSize: 13, color: colors.primary },
   addTextOn: { color: '#B54708' },
-  edge: { marginTop: 18, backgroundColor: '#FFFAEB', borderRadius: 16, padding: 14, gap: 4 },
+  edge: { marginTop: 18, backgroundColor: '#FFFAEB', borderRadius: 10, padding: 14, gap: 4 },
   edgeHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   edgeTitle: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.2, color: '#B54708' },
   edgeIntro: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: '#344054', marginBottom: 10 },
   boxEdge: { borderColor: '#F79009', backgroundColor: '#fff' },
   nameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-  tag: { fontFamily: font.bold, fontSize: 11, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden' },
+  tag: { fontFamily: font.bold, fontSize: 11, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden' },
   tagRequired: { color: colors.primary, backgroundColor: colors.primarySoft },
   tagOptional: { color: '#B54708', backgroundColor: '#FEF0C7' },
-  summary: { marginTop: 14, backgroundColor: colors.canvas, borderRadius: 14, padding: 14, gap: 4 },
-  summaryTitle: { fontFamily: font.extrabold, fontSize: 16, color: colors.text },
+  summary: { marginTop: 14, backgroundColor: colors.canvas, borderRadius: 10, padding: 14, gap: 4 },
+  summaryTitle: { fontFamily: font.extrabold, fontSize: 15, color: colors.text },
   summaryText: { fontFamily: font.medium, fontSize: 14, lineHeight: 20, color: '#344054' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
   cancel: { paddingHorizontal: 8, paddingVertical: 10 },
-  cancelText: { fontFamily: font.semibold, fontSize: 15, color: colors.muted },
+  cancelText: { fontFamily: font.semibold, fontSize: 14, color: colors.muted },
   muted: { fontFamily: font.medium, fontSize: 13, color: colors.muted, textAlign: 'center' },
-  savingText: { fontFamily: font.bold, fontSize: 16, color: colors.text },
+  savingText: { fontFamily: font.bold, fontSize: 15, color: colors.text },
   tick: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' },
-  savedTitle: { fontFamily: font.extrabold, fontSize: 20, color: colors.text },
-  savedText: { fontFamily: font.semibold, fontSize: 16, lineHeight: 23, color: colors.text, textAlign: 'center', paddingHorizontal: 8 },
+  savedTitle: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },
+  savedText: { fontFamily: font.semibold, fontSize: 15, lineHeight: 22, color: colors.text, textAlign: 'center', paddingHorizontal: 8 },
 });

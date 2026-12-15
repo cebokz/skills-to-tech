@@ -10,6 +10,7 @@
  *     hasNew      true -> red dot on the Jobs tab
  *     fresh       Set of vacancyIds that were new when the tab was opened
  *     report(feed) screens that load the feed pass it on (no extra request)
+ *     reportRecruiter(jobs) the same, for jobs posted by recruiters (PREVIEW builds only)
  *     setFocused(on) the Jobs tab calls this on focus / blur
  *
  * The jobs a user has seen are remembered on the phone (AsyncStorage, per
@@ -22,34 +23,43 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchOpportunities, hydrateOpportunities, onOpportunities } from './opportunities';
+import { api } from './api';
 import { useAuth } from './auth-context';
 import { useCv } from './cv-context';
+import { PREVIEW, PREVIEW_HEADERS } from './preview';
 
 const CHECK_EVERY = 5 * 60 * 1000;
 const KEEP = 500; // remembered job ids per user
 const storageKey = (uid) => `jobs-seen:${uid}`;
 
-const JobAlertsContext = createContext({ hasNew: false, fresh: new Set(), report: () => {}, setFocused: () => {} });
+const JobAlertsContext = createContext({ hasNew: false, fresh: new Set(), report: () => {}, reportRecruiter: () => {}, setFocused: () => {} });
 
 export function JobAlertsProvider({ children }) {
   const { user } = useAuth();
   const { baseline } = useCv();
   const [seen, setSeen] = useState(null); // Set of seen vacancyIds; null until loaded
-  const [current, setCurrent] = useState([]); // vacancyIds in the feed now
+  const [feedIds, setFeedIds] = useState([]); // vacancyIds in the feed now
+  const [recruiterIds, setRecruiterIds] = useState([]); // and those posted by recruiters
   const [fresh, setFresh] = useState(() => new Set());
   const [focused, setFocused] = useState(false);
   const uid = user?.uid;
+  // No CV -> no jobs; a new CV -> check straight away.
+  const cvVersion = baseline === undefined ? undefined : (baseline?.version ?? null);
+  const current = useMemo(() => (cvVersion === null ? [] : [...feedIds, ...recruiterIds]), [cvVersion, feedIds, recruiterIds]);
 
   useEffect(() => {
     if (!uid) return;
     setSeen(null);
+    setRecruiterIds([]);
     hydrateOpportunities(uid); // last launch's jobs, at once
     AsyncStorage.getItem(storageKey(uid))
       .then((v) => setSeen(new Set(v ? JSON.parse(v) : [])))
       .catch(() => setSeen(new Set()));
   }, [uid]);
 
-  const report = useCallback((feed) => setCurrent((feed?.items || []).map((o) => o.vacancyId)), []);
+  const report = useCallback((feed) => setFeedIds((feed?.items || []).map((o) => o.vacancyId)), []);
+  // only the ones the Jobs tab lists: matched, and not turned down by the recruiter
+  const reportRecruiter = useCallback((jobs) => setRecruiterIds((jobs || []).filter((j) => j.opportunity && !j.rejected).map((j) => j.opportunity.vacancyId)), []);
   useEffect(() => onOpportunities((r) => report(r.feed)), [report]);
 
   const check = useCallback(async () => {
@@ -59,13 +69,18 @@ export function JobAlertsProvider({ children }) {
     } catch {
       // offline etc. - try again next time
     }
-  }, [user]);
+    if (!PREVIEW) return;
+    try {
+      const r = await api('/recruiter-jobs', { method: 'GET', token: await user.getIdToken(), headers: PREVIEW_HEADERS });
+      reportRecruiter(r.jobs);
+    } catch {
+      // same: next check
+    }
+  }, [user, reportRecruiter]);
 
-  // No CV -> no jobs; a new CV -> check straight away.
-  const cvVersion = baseline === undefined ? undefined : (baseline?.version ?? null);
   useEffect(() => {
     if (!user || cvVersion === undefined) return;
-    if (cvVersion === null) setCurrent([]);
+    if (cvVersion === null) setFeedIds([]);
     check();
     const timer = setInterval(() => AppState.currentState === 'active' && check(), CHECK_EVERY);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
@@ -96,9 +111,10 @@ export function JobAlertsProvider({ children }) {
       hasNew: !focused && !!seen && current.some((id) => !seen.has(id)),
       fresh,
       report,
+      reportRecruiter,
       setFocused,
     }),
-    [focused, seen, current, fresh, report],
+    [focused, seen, current, fresh, report, reportRecruiter],
   );
   return <JobAlertsContext.Provider value={value}>{children}</JobAlertsContext.Provider>;
 }

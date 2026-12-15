@@ -20,7 +20,8 @@
  * covers the skill and carries the user's name).
  */
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, LayoutAnimation, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, LayoutAnimation, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ask } from '../Ask';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { go } from '../../lib/nav';
@@ -29,6 +30,7 @@ import { Button, Message, haptic } from '../ui';
 import ProofSheet from './ProofSheet';
 import RecommendedCourses from './RecommendedCourses';
 import { TRACK, jobStage } from '../../lib/job-stage';
+import { BlueFill } from '../brand';
 import { colors, font, shadow } from '../../theme';
 
 const fmt = (d) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -99,7 +101,7 @@ function CourseRow({ n, daysLeft, deadline, last }) {
   );
 }
 
-function Feedback({ vacancyId }) {
+export function Feedback({ vacancyId }) {
   const { sendFeedback } = useCv();
   const [rating, setRating] = useState(0);
   const [outcome, setOutcome] = useState('');
@@ -184,7 +186,7 @@ const NEXT = {
   not_applied: { icon: 'help-circle-outline', title: () => 'You did not apply.', sub: 'Changed your mind?', options: [['applied', 'I applied']] },
 };
 
-function Outcome({ vacancyId, employer, outcome }) {
+export function Outcome({ vacancyId, employer, outcome }) {
   const { updateOutcome } = useCv();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -240,7 +242,7 @@ function Outcome({ vacancyId, employer, outcome }) {
 }
 
 // signal: { vacancyId, n } from the hero's "Up next" - opens this job's next step
-export default function JobSection({ job: j, signal }) {
+export default function JobSection({ job: j, signal, startOpen = false }) {
   const { unshortlistJob, loadPlan } = useCv();
   // The plan normally comes with the job (GET /goal); if it didn't, fetch it.
   const [ownPlan, setOwnPlan] = useState(null);
@@ -281,7 +283,7 @@ export default function JobSection({ job: j, signal }) {
   const askProof = () => (haptic.tap(), setError(''), setNotice(''), setProofFor(null));
 
   function remove() {
-    Alert.alert('Remove this job?', 'Its courses come off In progress too.', [
+    ask('Remove this job?', 'Its courses come off In progress too.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => unshortlistJob(j.vacancyId).catch((e) => setError(e.message)) },
     ]);
@@ -312,7 +314,7 @@ export default function JobSection({ job: j, signal }) {
   }[stage];
 
   // Tidy cards: closed by default, tap to open, tap again to close.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const turn = useRef(new Animated.Value(0)).current;
   const toggle = () => {
     haptic.select();
@@ -383,6 +385,7 @@ export default function JobSection({ job: j, signal }) {
       {/* the one thing to do now */}
       {action ? (
         <Pressable onPress={action.run} style={({ pressed }) => [styles.primary, pressed && styles.pressed]} accessibilityRole="button">
+          <BlueFill />
           <Ionicons name={action.icon} size={18} color="#fff" />
           <Text style={styles.primaryText}>{action.title}</Text>
         </Pressable>
@@ -465,18 +468,18 @@ function Row({ icon, title, sub, onPress, last }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.bg, borderRadius: 24, padding: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  card: { backgroundColor: colors.bg, borderRadius: 12, padding: 20 },
   pressed: { opacity: 0.9, transform: [{ scale: 0.98 }] },
   hidden: { opacity: 0 },
 
   // head
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logo: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  logoText: { fontFamily: font.extrabold, fontSize: 18, color: '#fff' },
-  role: { fontFamily: font.extrabold, fontSize: 17, lineHeight: 22, color: colors.text, letterSpacing: -0.2 },
+  logo: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  logoText: { fontFamily: font.extrabold, fontSize: 16, color: '#fff' },
+  role: { fontFamily: font.extrabold, fontSize: 15, lineHeight: 19, color: colors.text, letterSpacing: -0.2 },
   employer: { fontFamily: font.medium, fontSize: 13, color: colors.muted, marginTop: 2 },
   clock: { alignItems: 'flex-end', minWidth: 48 },
-  clockN: { fontFamily: font.extrabold, fontSize: 24, lineHeight: 28, color: colors.text, letterSpacing: -0.5 },
+  clockN: { fontFamily: font.extrabold, fontSize: 20, lineHeight: 23, color: colors.text, letterSpacing: -0.5 },
   clockLabel: { fontFamily: font.medium, fontSize: 11, color: colors.muted },
   clockClosed: { fontFamily: font.bold, fontSize: 13, color: colors.muted },
 
@@ -517,51 +520,51 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     marginTop: 18,
-    backgroundColor: colors.primary,
-    borderRadius: 999,
-    paddingVertical: 15,
+    overflow: 'hidden',
+    borderRadius: 12,
+    paddingVertical: 16,
   },
-  primaryText: { fontFamily: font.bold, fontSize: 16, color: '#fff' },
+  primaryText: { fontFamily: font.bold, fontSize: 15, color: '#fff' },
   toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 6, paddingVertical: 10 },
   toggleText: { fontFamily: font.semibold, fontSize: 14, color: colors.primary },
 
   // open
-  body: { marginTop: 4, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  body: { marginTop: 4, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.border },
   eyebrow: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.2, color: colors.muted, marginBottom: 8 },
-  group: { backgroundColor: colors.canvas, borderRadius: 16, paddingHorizontal: 14 },
+  group: { backgroundColor: colors.canvas, borderRadius: 10, paddingHorizontal: 14 },
   course: { flexDirection: 'row', gap: 12, paddingVertical: 14 },
-  courseLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  courseLine: { borderBottomWidth: 1, borderBottomColor: colors.border },
   tickBox: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   tickBoxOn: { backgroundColor: colors.success, borderColor: colors.success },
   courseTop: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  courseName: { flex: 1, fontFamily: font.bold, fontSize: 15, lineHeight: 21, color: colors.text },
+  courseName: { flex: 1, fontFamily: font.bold, fontSize: 14, lineHeight: 20, color: colors.text },
   courseDays: { fontFamily: font.bold, fontSize: 13, color: colors.text },
   courseSub: { fontFamily: font.medium, fontSize: 13, color: colors.muted, marginTop: 2 },
   edge: { fontFamily: font.semibold, fontSize: 12, color: AMBER, marginTop: 4 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   linkText: { flex: 1, fontFamily: font.semibold, fontSize: 13, color: colors.primary },
   reject: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: colors.error, marginTop: 6 },
-  matchAll: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.successSoft, borderRadius: 16, padding: 14 },
+  matchAll: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.successSoft, borderRadius: 10, padding: 14 },
   matchAllText: { flex: 1, fontFamily: font.semibold, fontSize: 14, lineHeight: 20, color: '#067647' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
-  rowTitle: { fontFamily: font.semibold, fontSize: 15, color: colors.text },
+  rowTitle: { fontFamily: font.semibold, fontSize: 14, color: colors.text },
   rowSub: { fontFamily: font.medium, fontSize: 13, color: colors.muted, marginTop: 2 },
   remove: { alignSelf: 'center', marginTop: 16, paddingVertical: 6 },
   removeText: { fontFamily: font.semibold, fontSize: 14, color: colors.error },
 
   // how it went
-  feedback: { marginTop: 16, backgroundColor: colors.canvas, borderRadius: 16, padding: 16, gap: 10 },
-  fbTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
+  feedback: { marginTop: 16, backgroundColor: colors.canvas, borderRadius: 10, padding: 16, gap: 10 },
+  fbTitle: { fontFamily: font.bold, fontSize: 14, color: colors.text },
   stars: { flexDirection: 'row', gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chip: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
   chipOn: { backgroundColor: colors.text, borderColor: colors.text },
   chipText: { fontFamily: font.semibold, fontSize: 14, color: '#344054' },
   chipTextOn: { color: '#fff' },
-  outcome: { marginTop: 16, backgroundColor: colors.canvas, borderRadius: 16, padding: 16, gap: 10 },
+  outcome: { marginTop: 16, backgroundColor: colors.canvas, borderRadius: 10, padding: 16, gap: 10 },
   outcomeWin: { backgroundColor: colors.successSoft },
   outcomeTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  outcomeTitle: { flex: 1, fontFamily: font.bold, fontSize: 15, color: colors.text },
+  outcomeTitle: { flex: 1, fontFamily: font.bold, fontSize: 14, color: colors.text },
   outcomeSub: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: '#344054' },
   more: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   moreText: { fontFamily: font.bold, fontSize: 14, color: colors.primary },

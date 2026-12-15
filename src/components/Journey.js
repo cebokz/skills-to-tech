@@ -29,13 +29,13 @@ export default function Journey({ here = -1, done = 0 }) {
               {finished ? (
                 <Ionicons name="checkmark" size={18} color={colors.success} />
               ) : (
-                <Text style={[styles.num, isHere && { color: colors.accent }]}>{String(i + 1).padStart(2, '0')}</Text>
+                <Text style={[styles.num, isHere && { color: colors.primary }]}>{String(i + 1).padStart(2, '0')}</Text>
               )}
             </View>
             <View style={{ flex: 1 }}>
               <View style={styles.titleRow}>
                 <Text style={[styles.title, finished && { color: colors.muted }]}>{title}</Text>
-                {isHere ? <Text style={styles.here}>YOU ARE HERE</Text> : null}
+                {isHere ? <Text style={styles.here}>You are here</Text> : null}
               </View>
               <Text style={styles.sub}>{sub}</Text>
             </View>
@@ -48,11 +48,11 @@ export default function Journey({ here = -1, done = 0 }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 16, paddingVertical: 16 },
-  line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  line: {},
   numBox: { width: 28, paddingTop: 1 },
-  num: { fontFamily: font.bold, fontSize: 15, color: colors.faint, letterSpacing: 0.5 },
+  num: { fontFamily: font.light, fontSize: 16, color: colors.faint },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { flex: 1, fontFamily: font.bold, fontSize: 16, lineHeight: 21, color: colors.text },
-  here: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1, color: colors.accent },
+  title: { flex: 1, fontFamily: font.bold, fontSize: 15, lineHeight: 20, color: colors.text },
+  here: { fontFamily: font.medium, fontSize: 14, color: colors.primary },
   sub: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 2 },
 });

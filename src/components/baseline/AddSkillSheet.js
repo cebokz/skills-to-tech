@@ -71,16 +71,16 @@ export default function AddSkillSheet({ visible, onClose, onAdd }) {
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: font.extrabold, fontSize: 24, color: colors.text, letterSpacing: -0.4, marginTop: 6 },
-  sub: { fontFamily: font.regular, fontSize: 15, color: colors.muted, marginTop: 4 },
+  title: { fontFamily: font.extrabold, fontSize: 20, color: colors.text, letterSpacing: -0.4, marginTop: 6 },
+  sub: { fontFamily: font.regular, fontSize: 14, color: colors.muted, marginTop: 4 },
   label: { fontFamily: font.semibold, fontSize: 14, color: colors.text, marginTop: 18, marginBottom: 8 },
   input: {
     fontFamily: font.medium,
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
     textAlignVertical: 'top',

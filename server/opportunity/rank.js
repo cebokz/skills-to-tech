@@ -88,7 +88,8 @@ function evaluate(vacancy, match, ctx) {
   // 2026-12-06).
   const certToGet = mandatory.filter((l) => l.status === 'eligibility_unmet' && l.req.kind === 'certification');
   const unmet = mandatory.filter((l) => l.status === 'eligibility_unmet' && l.req.kind !== 'certification');
-  if (unmet.length) return { excluded: `eligibility not met: ${unmet.map((l) => l.req.text).join('; ')}` };
+  // unmet: the blocking requirements, so a job view can offer a certificate course that clears them
+  if (unmet.length) return { excluded: `eligibility not met: ${unmet.map((l) => l.req.text).join('; ')}`, unmet: unmet.map((l) => l.req.text) };
   const confirmEligibility = mandatory.filter((l) => !l.req.learnable && l.status === 'confirm');
   const isSkill = (l) => isSkillReq(l.req);
   const confirmSoft = mandatory.filter((l) => l.req.learnable && !isSkill(l) && !MET.includes(l.status));

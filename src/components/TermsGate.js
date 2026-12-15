@@ -44,7 +44,7 @@ export default function TermsGate() {
         <Button title="Agree and continue" icon="arrow-forward" onPress={onContinue} loading={loading} disabled={!agree} />
         <Text
           onPress={() => (clearCache(auth.currentUser?.uid), signOut(auth))}
-          style={{ fontFamily: font.semibold, fontSize: 15, color: colors.muted, textAlign: 'center', marginTop: 18, padding: 6 }}
+          style={{ fontFamily: font.semibold, fontSize: 14, color: colors.muted, textAlign: 'center', marginTop: 18, padding: 6 }}
         >
           {"I don't agree - log out"}
         </Text>

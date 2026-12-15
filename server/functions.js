@@ -6,6 +6,8 @@
  *   s2tDailyScrape      the central vacancy scraper, every day 03:00
  *                       Africa/Johannesburg (spec §7) - schedule here or via
  *                       SCRAPE_SCHEDULE in server/.env
+ *   s2tVoucherScan      free exam vouchers from official websites, Monday and Thursday
+ *                       04:30 Africa/Johannesburg (vouchers/run.js -> vouchers/latest)
  *   s2tOpportunityJob   builds a user's "Your next move" list when the app
  *                       queues a refresh (opportunityJobs/{uid} -> queued)
  *
@@ -24,7 +26,15 @@ const getApp = () => (appCache ||= require('./index').app);
 // On a real server (not while the CLI lists the functions), load the app in
 // the background as soon as the instance starts, so the first request
 // doesn't pay for it.
-if (process.env.K_SERVICE && !process.env.FUNCTIONS_CONTROL_API) setTimeout(() => getApp(), 0);
+if (process.env.K_SERVICE && !process.env.FUNCTIONS_CONTROL_API)
+  setTimeout(() => {
+    getApp();
+    // recruiter shortlist funnel: load the free meaning model + the index now, not on a recruiter's first search
+    if (process.env.K_SERVICE === 's2tapi') {
+      require('./engine/embed').warm().catch(() => {});
+      require('./candidate-index').pull().catch(() => {});
+    }
+  }, 0);
 
 const REGION = 'us-central1'; // same region as the Firestore database (nam5)
 
@@ -38,9 +48,17 @@ exports.s2tDailyScrape = onSchedule(
   async () => {
     getApp(); // initialises Firebase Admin
     // 24 of the 30 minutes for scraping; the rest for closed-job checks + daily alerts
-    await require('./vacancy/run').runScrape({ timeBudgetMs: 24 * 60e3 });
+    await require('./vacancy/run').runScrape({ timeBudgetMs: 24 * 60e3, maxDetailsPerSource: 300 });
   }
 );
+
+exports.s2tVoucherScan = onSchedule({ schedule: '30 4 * * 1,4', timeZone: 'Africa/Johannesburg', region: REGION, timeoutSeconds: 900, memory: '512MiB' }, async () => {
+  const { getFirestore } = require('firebase-admin/firestore');
+  getApp(); // initialises firebase-admin
+  const ref = getFirestore().doc('vouchers/latest');
+  const result = await require('./vouchers/run').runVoucherScan({ previous: (await ref.get()).data() });
+  await ref.set(result);
+});
 
 exports.s2tOpportunityJob = onDocumentWritten({ document: 'opportunityJobs/{uid}', region: REGION, timeoutSeconds: 540, memory: '1GiB' }, async (event) => {
   const after = event.data?.after?.data();
@@ -48,3 +66,18 @@ exports.s2tOpportunityJob = onDocumentWritten({ document: 'opportunityJobs/{uid}
   getApp();
   await require('./opportunity/generate').runRefresh(event.params.uid);
 });
+
+// Recruiter shortlist funnel: keep each person's search fingerprint fresh
+// (candidate-index.js). Re-embeds only when the fingerprint text changed, so
+// most writes cost a few reads and nothing else.
+// 300s: a cold instance first downloads + loads the free meaning model (~23 MB)
+const indexOpts = { region: REGION, timeoutSeconds: 300, memory: '1GiB' };
+const reindex = async (uid) => {
+  if (!uid) return;
+  getApp();
+  await require('./candidate-index').refreshUser(uid, require('./recruiter-routes'));
+};
+exports.s2tIndexUser = onDocumentWritten({ document: 'users/{uid}', ...indexOpts }, (e) => reindex(e.params.uid));
+exports.s2tIndexCv = onDocumentWritten({ document: 'cvs/{uid}', ...indexOpts }, (e) => reindex(e.params.uid));
+exports.s2tIndexBaseline = onDocumentWritten({ document: 'baselines/{uid}', ...indexOpts }, (e) => reindex(e.params.uid));
+exports.s2tIndexPlan = onDocumentWritten({ document: 'jobPlans/{id}', ...indexOpts }, (e) => reindex((e.data?.after?.data() || e.data?.before?.data())?.uid));

@@ -13,5 +13,30 @@
         "*.log"
       ]
     }
+  ],
+  "hosting": [
+    {
+      "target": "share",
+      "public": "hosting",
+      "cleanUrls": true,
+      "rewrites": [
+        {
+          "source": "/j/**",
+          "function": { "functionId": "s2tApi", "region": "us-central1" }
+        },
+        {
+          "source": "/recruiters/api/**",
+          "function": { "functionId": "s2tApi", "region": "us-central1" }
+        },
+        {
+          "source": "/i/**",
+          "function": { "functionId": "s2tApi", "region": "us-central1" }
+        },
+        {
+          "source": "/p/**",
+          "function": { "functionId": "s2tApi", "region": "us-central1" }
+        }
+      ]
+    }
   ]
 }

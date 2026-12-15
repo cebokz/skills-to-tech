@@ -90,11 +90,11 @@ export default function Sheet({ visible, onClose, children }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(11,11,15,0.35)' },
-  card: { backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '90%' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(11,11,15,0.35)' },
+  card: { backgroundColor: colors.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '90%' },
   under: { position: 'absolute', left: 0, right: 0, top: 40, height: 2000, backgroundColor: colors.bg },
   top: { height: 34, alignItems: 'center', justifyContent: 'center' },
   grabber: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border },
   done: { position: 'absolute', right: 20, top: 6 },
-  doneText: { fontFamily: font.bold, fontSize: 16, color: colors.primary },
+  doneText: { fontFamily: font.bold, fontSize: 15, color: colors.primary },
 });

@@ -24,7 +24,8 @@
  * own CV state and the server must both say so).
  *
  * States: no CV -> NoCv · searching (live steps) · failed ·
- * no realistic matches (honest) · ranked cards (first 10) + "See all".
+ * no realistic matches (honest) · ranked cards (first 10) + "See all" +
+ * the one-time "Do these jobs look right for you?" (ListFeedback.js).
  */
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -36,10 +37,10 @@ import { useJobAlerts } from '../../lib/job-alerts';
 import { Button, Message, haptic } from '../ui';
 import { FadeInUp, Pulse, Sheen } from '../motion';
 import OpportunityCard from './OpportunityCard';
+import ListFeedback from './ListFeedback';
 import NoCv from '../NoCv';
-import { colors, font } from '../../theme';
-
-const HOURS = [2, 5, 10, 15, 20];
+import { BlueFill, NightCard } from '../brand';
+import { brand, colors, font, shadow } from '../../theme';
 
 const SHOW = 10;
 
@@ -157,61 +158,33 @@ function Hero({ items }) {
     [more, 'rgba(255,255,255,0.28)', 'More to learn'],
   ].filter(([c]) => c > 0);
   return (
-    <View style={styles.hero} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      <Text style={styles.heroBig}>{n}</Text>
-      <Text style={styles.heroLabel}>{`live tech ${items.length === 1 ? 'job' : 'jobs'} matched to your CV`}</Text>
-      <View style={styles.heroBar}>
-        {parts.map(([c, color]) => (
-          <View key={color} style={{ flex: c }}>
-            <Animated.View style={[styles.heroSeg, { backgroundColor: color, transform: [{ scaleX: grow }] }]} />
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      <NightCard style={shadow.night}>
+        <View style={styles.heroTop}>
+          <Text style={styles.heroBig}>{n}</Text>
+          <View style={styles.heroIcon}>
+            <BlueFill />
+            <Ionicons name="rocket" size={28} color={brand.gold} />
           </View>
-        ))}
-      </View>
-      <View style={styles.heroLegend}>
-        {parts.map(([c, color, label]) => (
-          <View key={label} style={styles.heroItem}>
-            <View style={[styles.sumDot, { backgroundColor: color }]} />
-            <Text style={styles.heroItemText}>{`${c} ${label.toLowerCase()}`}</Text>
-          </View>
-        ))}
-      </View>
-      <Sheen width={w} every={5200} delay={1400} />
-    </View>
-  );
-}
-
-/**
- * "Study more, reach more": jobs that need more time at today's pace but fit
- * at a higher one (server feed.unlock). One tap changes the weekly hours and
- * the list is re-ranked. Honest: the same hours, just more of them per week.
- */
-function Unlock({ o }) {
-  const [saving, setSaving] = useState(false);
-  const now = o.feed?.studyHoursPerWeek || 5;
-  const pace = Object.keys(o.feed?.unlock || {})
-    .map(Number)
-    .sort((a, b) => a - b)[0];
-  if (!pace) return null;
-  const n = o.feed.unlock[pace];
-  const pick = async () => {
-    haptic.tap();
-    setSaving(true);
-    try {
-      await o.savePrefs({ studyHoursPerWeek: pace, hasComputer: o.prefs?.hasComputer ?? null });
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <View style={styles.unlock}>
-      <View style={styles.unlockRow}>
-        <Ionicons name="lock-open-outline" size={20} color={colors.primary} />
-        <Text style={styles.unlockTitle}>{`${n} more ${n === 1 ? 'job' : 'jobs'} within reach`}</Text>
-      </View>
-      <Text style={styles.unlockText}>
-        {`You plan ${now} hours of study a week. At ${pace} hours a week you could be ready for ${n === 1 ? 'this job' : `${n} of your "Needs more time" jobs`} before ${n === 1 ? 'it closes' : 'they close'}.`}
-      </Text>
-      <Button title={`I can do ${pace} hours a week`} variant="secondary" loading={saving} onPress={pick} />
+        </View>
+        <Text style={styles.heroLabel}>{`live tech ${items.length === 1 ? 'job' : 'jobs'} matched to your CV`}</Text>
+        <View style={styles.heroBar}>
+          {parts.map(([c, color]) => (
+            <View key={color} style={{ flex: c }}>
+              <Animated.View style={[styles.heroSeg, { backgroundColor: color, transform: [{ scaleX: grow }] }]} />
+            </View>
+          ))}
+        </View>
+        <View style={styles.heroLegend}>
+          {parts.map(([c, color, label]) => (
+            <View key={label} style={styles.heroItem}>
+              <View style={[styles.sumDot, { backgroundColor: color }]} />
+              <Text style={styles.heroItemText}>{`${c} ${label.toLowerCase()}`}</Text>
+            </View>
+          ))}
+        </View>
+        <Sheen width={w} every={5200} delay={1400} />
+      </NightCard>
     </View>
   );
 }
@@ -233,7 +206,6 @@ export default function NextMove() {
     body = (
       <View style={{ gap: 12 }}>
         <Hero items={items} />
-        <Unlock o={o} />
         {newCount ? (
           <View style={styles.newRow}>
             <View style={styles.newDot} />
@@ -254,6 +226,8 @@ export default function NextMove() {
           </FadeInUp>
         ))}
         {items.length > SHOW ? <Button title={`See all ${items.length} jobs`} variant="secondary" onPress={() => go('/opportunities')} /> : null}
+        {/* once the list is complete: "Do these jobs look right for you?" (asked once) */}
+        {!busy(o.job) && !o.feed?.partial ? <ListFeedback answered={o.listFeedback !== null} onSend={o.sendFeedback} /> : null}
       </View>
     );
   else if (o.loading)
@@ -281,22 +255,19 @@ export default function NextMove() {
         <Pressable onPress={o.refresh} hitSlop={8}>
           <Text style={styles.link}>Check again</Text>
         </Pressable>
+        <ListFeedback answered={o.listFeedback !== null} onSend={o.sendFeedback} />
       </View>
     );
   // No CV: the same layout as Baseline and In progress, with this page's words.
   if (noCv && !items.length && !o.loading)
     return (
-      <NoCv step={2} eyebrow="JOBS" title="Jobs for you" line="Tech jobs that match your skills will show here.">
+      <NoCv step={2} line="Tech jobs that match your skills will show here.">
         <JobOrder />
       </NoCv>
     );
 
   return (
     <View>
-      <FadeInUp>
-        <Text style={styles.eyebrow}>JOBS</Text>
-        <Text style={styles.h1}>Jobs for you</Text>
-      </FadeInUp>
       <FadeInUp delay={120}>
         <Message error={o.error} />
         {body}
@@ -306,16 +277,11 @@ export default function NextMove() {
 }
 
 const styles = StyleSheet.create({
-  eyebrow: { fontFamily: font.bold, fontSize: 12, letterSpacing: 1.6, color: colors.accent, marginTop: 12 },
-  unlock: { backgroundColor: colors.primarySoft, borderRadius: 20, padding: 18, gap: 10 },
-  unlockRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  unlockTitle: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },
-  unlockText: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.text },
-  h1: { fontFamily: font.extrabold, fontSize: 34, lineHeight: 40, color: colors.text, letterSpacing: -1, marginTop: 8, marginBottom: 20 },
-  sub: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.muted, marginTop: 6 },
-  hero: { backgroundColor: '#0B0F1E', borderRadius: 24, padding: 22, overflow: 'hidden', marginTop: 4 },
-  heroBig: { fontFamily: font.extrabold, fontSize: 52, lineHeight: 56, color: '#fff', letterSpacing: -2 },
-  heroLabel: { fontFamily: font.medium, fontSize: 15, color: 'rgba(255,255,255,0.72)', marginTop: 2 },
+  sub: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: colors.muted, marginTop: 6 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroIcon: { width: 60, height: 60, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  heroBig: { fontFamily: font.extrabold, fontSize: 44, lineHeight: 48, color: '#fff', letterSpacing: -2 },
+  heroLabel: { fontFamily: font.medium, fontSize: 14, color: 'rgba(255,255,255,0.72)', marginTop: 2 },
   heroBar: { flexDirection: 'row', gap: 4, height: 10, marginTop: 18 },
   heroSeg: { flex: 1, borderRadius: 5, transformOrigin: 'left' },
   heroLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 12 },
@@ -327,7 +293,7 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 18,
     paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.16)',
   },
   heroPaceText: { flex: 1, fontFamily: font.medium, fontSize: 13, color: 'rgba(255,255,255,0.7)' },
@@ -340,37 +306,37 @@ const styles = StyleSheet.create({
   sumItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sumDot: { width: 8, height: 8, borderRadius: 4 },
   sumText: { fontFamily: font.semibold, fontSize: 13, color: colors.text },
-  prefs: { backgroundColor: colors.bg, borderRadius: 22, padding: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  q: { fontFamily: font.bold, fontSize: 15, color: colors.text, marginBottom: 10 },
+  prefs: { backgroundColor: colors.bg, borderRadius: 12, padding: 20, borderWidth: 1, borderColor: colors.border },
+  q: { fontFamily: font.bold, fontSize: 14, color: colors.text, marginBottom: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
+  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
   chipOn: { backgroundColor: colors.text, borderColor: colors.text },
   chipText: { fontFamily: font.semibold, fontSize: 14, color: '#344054' },
   chipTextOn: { color: '#fff' },
-  ghost: { backgroundColor: colors.bg, borderRadius: 22, padding: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: 'hidden' },
+  ghost: { backgroundColor: colors.bg, borderRadius: 12, padding: 18, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   ghostTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  ghostLine: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 16 },
+  ghostLine: { height: 1, backgroundColor: colors.border, marginVertical: 16 },
   g: { backgroundColor: '#EEF1F6', borderRadius: 6 },
   matchHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   matchDot: { width: 10, height: 10, alignItems: 'center', justifyContent: 'center' },
   matchDotInner: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
-  matchTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
+  matchTitle: { fontFamily: font.bold, fontSize: 14, color: colors.text },
   matchStep: { fontFamily: font.medium, fontSize: 14, color: colors.muted, marginTop: 6, marginLeft: 20 },
   matchTrack: { height: 4, borderRadius: 2, backgroundColor: '#E6EBF3', overflow: 'hidden', marginTop: 14 },
   matchFill: { height: 4, width: '100%', borderRadius: 2, backgroundColor: colors.primary, transformOrigin: 'left' },
-  note: { gap: 12, backgroundColor: colors.bg, borderRadius: 22, padding: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  noteTitle: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },
-  noteText: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.muted },
-  howText: { fontFamily: font.regular, fontSize: 16, lineHeight: 23, color: colors.muted },
+  note: { gap: 12, backgroundColor: colors.bg, borderRadius: 12, padding: 20, borderWidth: 1, borderColor: colors.border },
+  noteTitle: { fontFamily: font.extrabold, fontSize: 15, color: colors.text },
+  noteText: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: colors.muted },
+  howText: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.muted },
   howList: { gap: 10 },
   howNote: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.muted },
   howRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   howNum: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   howNumText: { fontFamily: font.bold, fontSize: 14, color: colors.primary },
-  howItem: { flex: 1, fontFamily: font.semibold, fontSize: 16, lineHeight: 22, color: colors.text },
+  howItem: { flex: 1, fontFamily: font.semibold, fontSize: 15, lineHeight: 21, color: colors.text },
   newRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   newDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.error },
-  newText: { fontFamily: font.bold, fontSize: 15, color: colors.text },
+  newText: { fontFamily: font.bold, fontSize: 14, color: colors.text },
   link: { fontFamily: font.semibold, fontSize: 14, color: colors.primary, textAlign: 'center', paddingVertical: 4 },
   updating: { fontFamily: font.medium, fontSize: 13, color: colors.primary },
 });

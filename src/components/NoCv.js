@@ -4,12 +4,12 @@
  * My CV has its own upload page (components/cv/UploadCv.js) - that's where
  * the upload happens; these pages point there.
  *
- *   <NoCv step={2} eyebrow="JOBS" title="Jobs for you" line="Tech jobs that match your skills will show here.">
+ *   <NoCv step={2} line="Tech jobs that match your skills will show here.">
  *     {optional extra content inside the card, e.g. how jobs are ordered}
  *   </NoCv>
  *
  * Layout (identical on every page):
- *   eyebrow · big title · one plain line (what will show on this page)
+ *   one plain line (what will show on this page); the title is in the page header
  *   one card: the four steps of the app, this page's step marked
  *   "You are here" - then the same "Upload your CV" button. While a CV is
  *   being read, the button becomes a quiet "Reading your CV..." row.
@@ -27,15 +27,13 @@ import Journey from './Journey';
 import { colors, font } from '../theme';
 
 // the page's step in the app (0 My CV ... ) -> the Journey row it is (skills, jobs, courses+CV)
-export default function NoCv({ step, eyebrow, title, line, done = 0, cardTitle, action, children }) {
+export default function NoCv({ step, line, done = 0, cardTitle, action, children }) {
   const { job } = useCv();
   const reading = !done && job?.state === 'processing';
 
   return (
     <View>
       <FadeInUp>
-        <Text style={styles.eyebrow}>{eyebrow}</Text>
-        <Text style={styles.title}>{title}</Text>
         <Text style={styles.line}>{line}</Text>
       </FadeInUp>
 
@@ -50,7 +48,7 @@ export default function NoCv({ step, eyebrow, title, line, done = 0, cardTitle, 
               <Text style={styles.readingText}>Reading your CV...</Text>
             </View>
           ) : (
-            <Button title={action?.title || 'Upload your CV'} variant="ink" onPress={() => router.navigate(action?.href || '/')} />
+            <Button title={action?.title || 'Upload your CV'} onPress={() => router.navigate(action?.href || '/')} />
           )}
         </View>
       </FadeInUp>
@@ -59,12 +57,10 @@ export default function NoCv({ step, eyebrow, title, line, done = 0, cardTitle, 
 }
 
 const styles = StyleSheet.create({
-  eyebrow: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.4, color: colors.accent, marginTop: 12 },
-  title: { fontFamily: font.extrabold, fontSize: 34, lineHeight: 40, color: colors.text, letterSpacing: -1, marginTop: 8 },
-  line: { fontFamily: font.regular, fontSize: 16, lineHeight: 24, color: colors.muted, marginTop: 10 },
-  block: { marginTop: 32 },
-  cardTitle: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.4, color: colors.muted, textTransform: 'uppercase', marginBottom: 4 },
+  line: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.muted, marginTop: 4 },
+  block: { marginTop: 24 },
+  cardTitle: { fontFamily: font.medium, fontSize: 14, color: colors.muted, marginBottom: 4 },
   action: { marginTop: 24 },
   reading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 16 },
-  readingText: { fontFamily: font.semibold, fontSize: 16, color: colors.muted },
+  readingText: { fontFamily: font.semibold, fontSize: 15, color: colors.muted },
 });

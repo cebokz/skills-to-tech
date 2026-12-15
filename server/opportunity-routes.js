@@ -18,6 +18,8 @@
  *   DELETE /opportunities/:vacancyId/shortlist
  *        Remove it, plus the unfinished skills that were added for it.
  *   POST /opportunities/:vacancyId/referral -> count an outbound "apply" click
+ *   POST /opportunities/feedback  { vote, reasons?, comment? } -> one-time
+ *        "Do these jobs look right for you?" answer
  */
 const crypto = require('crypto');
 const express = require('express');
@@ -60,6 +62,12 @@ const card = (o) => ({
   // the promise on the card: "you already have 4 of 5 - add Java and you're through"
   have: o.current?.satisfied ?? null,
   of: o.current?.mandatory ?? null,
+  // after the courses (preview finish line, owner 2026-12-13)
+  will: o.projected?.satisfied ?? null,
+  // the Jobs card's plan (components/jobs/chance.js): certificates the job requires (not a course)
+  // and things to confirm (a licence, Matric...) - owner 2026-12-15 "if I add certs 1, 2 and 3..."
+  certs: (o.outstandingMandatory || []).filter((m) => !m.canConfirm).map((m) => m.requirement).slice(0, 3),
+  checks: (o.outstandingMandatory || []).filter((m) => m.canConfirm).length + (o.toConfirm || []).length,
   uses: (o.experienceUsed || []).slice(0, 3),
   // every course to learn has a free option
   free: o.toLearn.length ? o.toLearn.every((t) => (t.resources || []).some((r) => /^free/.test(r.cost || ''))) : null,
@@ -107,8 +115,43 @@ router.get(
       },
       job: (base && job.data()) || null,
       prefs: user.get('learningPrefs') || null,
+      // "Do these jobs look right for you?" - asked once (null = not answered yet)
+      listFeedback: user.get('listFeedback')?.vote || null,
       stale,
     });
+  }),
+);
+
+/**
+ * POST /opportunities/feedback { vote: 'up'|'down', reasons?: [code], comment? }
+ * The one-time "Do these jobs look right for you?" answer (owner 2026-12-09:
+ * how satisfied are people?). Saved on the user (so it is asked once) and
+ * logged to listFeedback with a snapshot of the list they were looking at.
+ */
+const FEEDBACK_REASONS = ['too_senior', 'wrong_field', 'too_few', 'too_far', 'other'];
+router.post(
+  '/feedback',
+  authed(async (req, res) => {
+    const vote = req.body?.vote;
+    if (!['up', 'down'].includes(vote)) throw new HttpError(400, 'Please choose yes or no.');
+    const reasons = (Array.isArray(req.body?.reasons) ? req.body.reasons : []).filter((r) => FEEDBACK_REASONS.includes(r)).slice(0, FEEDBACK_REASONS.length);
+    const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim().slice(0, 500) : '';
+    const feed = (await oppRef(req.uid).get()).data();
+    const items = feed?.items || [];
+    const entry = {
+      vote,
+      reasons: vote === 'down' ? reasons : [],
+      comment,
+      at: Date.now(),
+      jobs: items.length,
+      labels: items.reduce((m, o) => ({ ...m, [o.label]: (m[o.label] || 0) + 1 }), {}),
+    };
+    await userRef(req.uid).set({ listFeedback: entry }, { merge: true });
+    await db()
+      .collection('listFeedback')
+      .add({ uid: req.uid, ...entry, titles: items.slice(0, 10).map((o) => o.title) })
+      .catch((e) => console.warn('[feedback] log failed:', e.message));
+    res.json({ listFeedback: vote });
   }),
 );
 
@@ -197,6 +240,28 @@ router.post(
   }),
 );
 
+/**
+ * "One course to a match" (owner 2026-12-13: "our massive value proposition"): when a job is ruled
+ * out by a hard requirement that a CERTIFICATE can meet (e.g. "IT qualification (N4-N6, diploma or
+ * CompTIA A+)"), offer the course for that certificate. Every blocking requirement must have such a
+ * route - a degree or years of experience stay honestly out of reach (returns null).
+ */
+const CERT = /\b(comptia\s+[a-z]+\+?|a\+|network\+|security\+|az-\d{3}|ccna|itil|aws certified[a-z ]*|google [a-z ]*certificate)/i;
+function unlockFor(unmet) {
+  if (!unmet?.length) return null;
+  const { coursesFor } = require('./opportunity/edge');
+  const out = [];
+  for (const text of unmet) {
+    const cert = text.match(CERT);
+    const hit = cert && coursesFor(text)[0];
+    if (!hit) return null;
+    const name = /^a\+$/i.test(cert[1]) ? 'CompTIA A+' : cert[1].replace(/\s+/g, ' ').trim();
+    const r = hit.r;
+    out.push({ requirement: text, name, resources: [{ title: r.title, provider: r.provider, url: r.url, cost: r.cost }] });
+  }
+  return out;
+}
+
 async function findOpportunity(uid, vacancyId, { allowBasic = false } = {}) {
   const [feed, vSnap] = await Promise.all([oppRef(uid).get(), db().doc(`vacancies/${vacancyId}`).get()]);
   const v = vSnap.data();
@@ -212,7 +277,10 @@ async function findOpportunity(uid, vacancyId, { allowBasic = false } = {}) {
         : r.excluded === 'closed'
           ? 'This job is closed.'
           : `This job is not a match for you yet: ${r.excluded}.`;
-      o = { ...basicView({ ...v, vacancyId }, r.noCv ? 'Upload your CV' : 'Not a match yet', why), shared: true };
+      const unlock = r.noCv ? null : unlockFor(r.unmet);
+      o = unlock
+        ? { ...basicView({ ...v, vacancyId }, 'One course to a match', `To be a match you need: ${unlock.map((u) => u.requirement).join('; ')}. ${unlock.map((u) => u.name).join(' and ')} gets you there.`), unlock, shared: true }
+        : { ...basicView({ ...v, vacancyId }, r.noCv ? 'Upload your CV' : 'Not a match yet', why), shared: true };
     }
   }
   if (!o) throw new HttpError(404, 'This job is no longer available. Pull down to refresh your list.');
@@ -230,7 +298,19 @@ router.get(
   authed(async (req, res) => {
     const [{ o, v, open }, known] = await Promise.all([findOpportunity(req.uid, req.params.id, { allowBasic: true }), knownKeys(req.uid)]);
     // edge: optional "Recommended to give you an edge" courses (opportunity/edge.js)
-    res.json({ opportunity: { ...o, edge: edgeFor(o, known), daysRemaining: card(o).daysRemaining, open, changedSince: v && v.version !== o.vacancyVersion } });
+    res.json({
+      opportunity: {
+        ...o,
+        edge: edgeFor(o, known),
+        daysRemaining: card(o).daysRemaining,
+        open,
+        changedSince: v && v.version !== o.vacancyVersion,
+        // the job page's spec (app/(app)/job-spec): full advert text (stored from the 2026-12-15 build), type, salary
+        description: v?.description || null,
+        employmentType: o.employmentType || v?.employmentType || null,
+        salaryText: o.salaryText || v?.salaryText || null,
+      },
+    });
   }),
 );
 
@@ -379,3 +459,4 @@ router.post(
 );
 
 module.exports = router;
+module.exports.helpers = { card, knownKeys, findOpportunity };

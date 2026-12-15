@@ -10,30 +10,44 @@
  * Plain text with the link inside, so it reads the same in every app
  * (iOS would otherwise send the link twice in some apps).
  */
-import { Share } from 'react-native';
-import { haptic } from '../components/ui';
+import { sharePoster } from '../components/PosterShare';
 
-const API = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
+// Short, branded share address (Firebase Hosting site -> the same /j pages),
+// so the Google server address never shows in a shared message.
+const SHARE = (process.env.EXPO_PUBLIC_SHARE_URL || process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
 const when = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' }) : '');
 
-export async function shareJob(job) {
+/** "2+ years experience" from the job's requirements, when the advert says so. */
+function experienceOf(job) {
+  const years = (job.lines || job.requirements || []).map((l) => Number(l.years)).filter((n) => n > 0);
+  return years.length ? `${Math.max(...years)}+ years experience` : '';
+}
+
+export function shareJob(job) {
   if (!job) return;
-  haptic.tap();
   const place = [job.location?.city, job.location?.province].filter(Boolean).join(', ');
   // our link page: opens the app, or sends them to download it (server/share-routes.js)
-  const link = job.vacancyId && API ? `${API}/j/${encodeURIComponent(job.vacancyId)}` : job.applyUrl || job.advertUrl || '';
+  const link = job.vacancyId && SHARE ? `${SHARE}/j/${encodeURIComponent(job.vacancyId)}` : '';
+  // Short, scannable, link LAST: WhatsApp / LinkedIn turn it into the big
+  // branded preview card (server/share-card.js) under the text.
   const message = [
-    `${job.title}${job.employer ? ` at ${job.employer}` : ''}`,
-    place,
-    job.closingDate ? `Closes ${when(job.closingDate)}` : '',
-    link ? `\nSee how close you are to this job: ${link}` : '',
-    '\nFound on Skills to Tech',
+    `🚀 Tech job: ${job.title}`,
+    [job.employer && `🏢 ${job.employer}`, place && `📍 ${place}`].filter(Boolean).join('  ·  '),
+    job.closingDate ? `⏳ Closes ${when(job.closingDate)}` : '',
+    link ? `\n👉 Tap to see the job and how close you are:\n${link}` : '',
   ]
     .filter(Boolean)
     .join('\n');
-  try {
-    await Share.share({ message, title: job.title }, { dialogTitle: 'Share this job', subject: `Job: ${job.title}` });
-  } catch {
-    // the person closed the share sheet - nothing to do
-  }
+  // the brand poster with this job's words: share the picture (Status...) or the link (components/PosterShare)
+  sharePoster({
+    tag: ['Tech job', job.location?.city].filter(Boolean).join(' · '),
+    title: job.title,
+    sub: job.employer || '',
+    // the deadline is protected on the poster (never dropped); details give way first if space runs out
+    key: job.closingDate ? `Apply by ${when(job.closingDate)}` : '',
+    details: [experienceOf(job), job.employmentType, { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site', 'on-site': 'On site' }[String(job.workMode || '').toLowerCase()]].filter(Boolean),
+    cta: 'See how close you are',
+    message,
+    subject: `Job: ${job.title}`,
+  });
 }

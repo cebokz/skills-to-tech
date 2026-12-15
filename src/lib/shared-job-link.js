@@ -1,10 +1,11 @@
 /**
  * A job link someone shared (WhatsApp etc.) that opened the app.
  *
- * +native-intent.js catches the link and parks the job here, because the
- * person may need to sign in or sign up first. (app)/_layout.js opens the
- * job as soon as they are signed in. Kept on the phone so it survives
- * closing the app during sign-up / email checks.
+ * +native-intent.js sends the link to the public job screen (app/job/[id].js).
+ * That screen parks the job here when the person signs up / logs in from it
+ * (or is already signed in); (app)/_layout.js opens the job as soon as they
+ * are signed in. Kept on the phone so it survives closing the app during
+ * sign-up / email checks.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 

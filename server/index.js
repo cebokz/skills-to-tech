@@ -230,6 +230,17 @@ app.use('/export', express.json({ limit: '300kb' }), require('./export-routes'))
 app.use('/account', express.json({ limit: '5kb' }), require('./account-routes')); // settings, AI consent, /account/legal/* pages
 app.use('/admin', require('./admin-routes'));
 app.use('/j', require('./share-routes')); // public job link: open the app or get it (shared on WhatsApp)
+app.use('/i', require('./partner-routes').publicRouter); // accountability-partner invite link
+app.use('/p', require('./share-pages')); // share links on the brand poster: free certs, compete with me
+app.use('/partners', express.json({ limit: '5kb' }), require('./partner-routes')); // My friends (accountability partners)
+app.use('/leaderboard', express.json({ limit: '2kb' }), require('./leaderboard-routes')); // monthly leaderboard - win R1000
+app.use('/cert-goals', express.json({ limit: '15mb' }), require('./cert-goal-routes')); // free certs/badges someone is going for + AI-checked proof (points)
+app.use('/vouchers', require('./vouchers/routes')); // free exam vouchers from official websites (public)
+// AI job matching takes whole adverts and dropped files (PDF/Word/photo, base64) - bigger limit for that path only
+app.use('/recruiters/api/match', express.json({ limit: '12mb' }));
+app.use('/recruiters/api/jobs', express.json({ limit: '100kb' })); // job specs
+app.use('/recruiter-jobs', express.json({ limit: '5kb' }), require('./recruiter-jobs').appRouter); // jobs posted by recruiters, in the app (preview builds only)
+app.use('/recruiters/api', express.json({ limit: '5kb' }), require('./recruiter-routes')); // invite-only recruiter search (hosting/recruiters/)
 app.use(express.json({ limit: '20kb' }));
 
 app.get('/health', (req, res) => res.json({ ok: true }));
@@ -358,6 +369,10 @@ app.post(
       throw new AppError(401, 'Please log in again.');
     }
     const profile = await db.doc(`users/${uid}`).get();
+    await require('./partner-routes').forgetPartners(uid); // unlink accountability partners, drop the invite link
+    await require('./leaderboard-routes').forgetEntries(uid); // off every monthly leaderboard
+    await require('./recruiter-routes').forgetViews(uid); // record of recruiters who opened their CV
+    await require('./recruiter-jobs').forgetInterest(uid); // "I'm interested" on recruiters' jobs
     await require('./engine/store').wipeCv(uid); // CV file, text, profile, all baselines
     // their opportunities (incl. cached matches) and learning plans
     const matches = await db.collection(`opportunities/${uid}/matches`).get();
@@ -393,6 +408,9 @@ module.exports = { app };
 // Laptop: `node index.js` serves on the local network. (In the cloud,
 // functions.js wraps the same app.)
 if (require.main === module) {
+  // recruiter funnel: load the free meaning model and the search index at start, not on a recruiter's first search
+  require('./engine/embed').warm().catch(() => {});
+  require('./candidate-index').pull().catch(() => {});
   const PORT = Number(env.PORT || 4000);
   app.listen(PORT, '0.0.0.0', () => console.log(`Server on http://0.0.0.0:${PORT}`));
 }

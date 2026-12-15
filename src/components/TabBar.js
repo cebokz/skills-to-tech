@@ -4,10 +4,9 @@
  *
  * Feeling: "I always know where I am" - calm, never shouting.
  *   - every tab: icon over a short label, equal widths, 44+ pt touch area
- *   - inactive: quiet grey outline icon
- *   - active: sky-blue (the accent) filled icon and label, on a soft sky pill that
- *     glides between tabs on a spring (the one bit of motion), with a light
- *     selection haptic and a tiny icon "settle"
+ *   - there is no bar (owner 2026-12-14: "a glass house with no walls"): the page dissolves into the
+ *     smoke and the icons stand in it
+ *   - active: filled graphite icon over the line of light, which slides across; a light haptic
  *   - tap the tab you are on -> that page scrolls back to the top (iPhone)
  *   - a screen with options.tabBarBadge set gets a small red dot (Jobs: new jobs)
  *
@@ -19,24 +18,18 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { haptic } from './ui';
-import { colors, font } from '../theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { brand, colors, font, smoke } from '../theme';
 import { tabTop } from '../lib/nav';
 
-/** Bottom padding screens need: the bar is docked, so only breathing room. */
-export const TAB_BAR_SPACE = 32;
-const PILL_W = 56;
-const PILL_H = 30;
-const TOP = 8; // space above the icons
+/** Bottom padding screens need: pages run underneath the menu and dissolve into the smoke. */
+export const TAB_BAR_SPACE = 116;
+const PILL_W = 24; // the line of light
+const PILL_H = 28;
+const TOP = 34; // where the page fades out, above the icons
 
 function Tab({ label, icon, active, dot, onPress }) {
-  const settle = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (active) {
-      settle.setValue(0.85);
-      Animated.spring(settle, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 12 }).start();
-    }
-  }, [active, settle]);
-  const color = active ? colors.accent : '#8A94A6';
+  const color = active ? colors.text : '#555C68';
   return (
     <Pressable
       onPress={onPress}
@@ -45,11 +38,11 @@ function Tab({ label, icon, active, dot, onPress }) {
       accessibilityState={{ selected: active }}
       accessibilityLabel={dot ? `${label}, new` : label}
     >
-      <Animated.View style={[styles.iconBox, { transform: [{ scale: settle }] }]}>
-        <Ionicons name={active ? icon.replace(/-outline$/, '') : icon} size={22} color={color} />
+      <View style={styles.iconBox}>
+        <Ionicons name={active ? icon.replace(/-outline$/, '') : icon} size={23} color={color} />
         {dot ? <View style={styles.dot} /> : null}
-      </Animated.View>
-      <Text style={[styles.label, { color }, active && styles.labelActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+      </View>
+      <Text style={[styles.label, { color }, active && styles.labelActive]} numberOfLines={1} maxFontSizeMultiplier={1.1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}
       </Text>
     </Pressable>
@@ -78,16 +71,18 @@ export default function TabBar({ state, descriptors, navigation, emitter, naviga
   const tabW = width / count;
 
   useEffect(() => {
-    Animated.spring(x, { toValue: state.index, useNativeDriver: true, speed: 16, bounciness: 5 }).start();
+    Animated.timing(x, { toValue: state.index, duration: 180, useNativeDriver: true }).start();
   }, [state.index, x]);
 
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View pointerEvents="box-none" style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) + 8 }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <LinearGradient pointerEvents="none" colors={[smoke.baseClear, '#C7CDD5', smoke.base]} locations={[0, 0.36, 1]} style={StyleSheet.absoluteFill} />
       {width ? (
         <Animated.View
           pointerEvents="none"
           style={[
             styles.pill,
+            { bottom: Math.max(insets.bottom, 8) },
             {
               transform: [
                 {
@@ -99,7 +94,9 @@ export default function TabBar({ state, descriptors, navigation, emitter, naviga
               ],
             },
           ]}
-        />
+        >
+          <LinearGradient colors={[brand.deep, brand.blue, '#35B4FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+        </Animated.View>
       ) : null}
       {state.routes.map((route, i) => {
         const { options } = descriptors[route.key];
@@ -121,26 +118,25 @@ export default function TabBar({ state, descriptors, navigation, emitter, naviga
 
 const styles = StyleSheet.create({
   bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
-    backgroundColor: colors.bg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#D0D5DD',
     paddingTop: TOP,
   },
-  pill: { position: 'absolute', top: TOP, left: 0, width: PILL_W, height: PILL_H, borderRadius: PILL_H / 2, backgroundColor: colors.accentSoft },
+  pill: { position: 'absolute', left: 0, width: PILL_W, height: 3, borderRadius: 2, overflow: 'hidden' },
   tab: { flex: 1, alignItems: 'center', minHeight: 50, paddingHorizontal: 2 },
-  iconBox: { height: PILL_H, width: PILL_W, alignItems: 'center', justifyContent: 'center' },
-  label: { fontFamily: font.medium, fontSize: 11, letterSpacing: 0.1, marginTop: 4 },
+  iconBox: { height: PILL_H, width: 48, alignItems: 'center', justifyContent: 'center' },
+  label: { fontFamily: font.medium, fontSize: 11, letterSpacing: 0, marginTop: 4 },
   labelActive: { fontFamily: font.bold },
   dot: {
     position: 'absolute',
-    top: 3,
-    right: 14,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    top: 1,
+    right: 8,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: colors.error,
-    borderWidth: 2,
-    borderColor: colors.bg,
   },
 });

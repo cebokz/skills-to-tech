@@ -5,9 +5,15 @@
  * TermsGate asks older accounts to accept the Terms once.
  * JobAlertsProvider puts a red dot on the Jobs tab when new jobs come in.
  * useSharedJob opens a job from a shared link (lib/shared-job-link.js).
+ * useInvite accepts an accountability-partner invite the person agreed to
+ * before signing up / logging in (lib/invite.js), then opens My friends.
  */
 import { useEffect } from 'react';
+import { ask } from '../../components/Ask';
 import { Stack, router } from 'expo-router';
+import { api } from '../../lib/api';
+import { useAuth } from '../../lib/auth-context';
+import { onPendingInvite, takePendingInvite } from '../../lib/invite';
 import { onSharedJob, takeSharedJob } from '../../lib/shared-job-link';
 import { CvProvider } from '../../lib/cv-context';
 import { JobAlertsProvider } from '../../lib/job-alerts';
@@ -27,8 +33,29 @@ function useSharedJob() {
   }, []);
 }
 
+/** Accepts a parked invite once signed in, then shows the partner on My friends. */
+function useInvite() {
+  const { user } = useAuth();
+  useEffect(() => {
+    if (!user) return;
+    const accept = async () => {
+      const code = await takePendingInvite();
+      if (!code) return;
+      try {
+        await api('/partners/accept', { body: { code }, token: await user.getIdToken() });
+        setTimeout(() => router.navigate('/?page=friends'), 400);
+      } catch (e) {
+        ask('Invite', e.message);
+      }
+    };
+    accept();
+    return onPendingInvite(accept);
+  }, [user]);
+}
+
 export default function AppLayout() {
   useSharedJob();
+  useInvite();
   return (
     <CvProvider>
       <JobAlertsProvider>

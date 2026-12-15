@@ -94,11 +94,11 @@ export default function ReadingCv({ fileName, step }) {
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', paddingTop: 36, paddingHorizontal: 8 },
   orbit: { width: 120, height: 120, alignItems: 'center', justifyContent: 'center', marginBottom: 28 },
-  ring: { ...StyleSheet.absoluteFillObject, borderRadius: 60, opacity: 0.9 },
-  ringCut: { position: 'absolute', top: 2, left: 2, right: 2, bottom: 2, borderRadius: 58, backgroundColor: colors.canvas },
+  ring: { ...StyleSheet.absoluteFill, borderRadius: 12, opacity: 0.9 },
+  ringCut: { position: 'absolute', top: 2, left: 2, right: 2, bottom: 2, borderRadius: 12, backgroundColor: colors.canvas },
   spark: { position: 'absolute', top: -3, left: 57, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   mark: { width: 44, height: 44 * (338 / 295) },
-  title: { fontFamily: font.extrabold, fontSize: 24, color: colors.text, letterSpacing: -0.4 },
+  title: { fontFamily: font.extrabold, fontSize: 20, color: colors.text, letterSpacing: -0.4 },
   file: { fontFamily: font.medium, fontSize: 14, color: colors.muted, marginTop: 4, maxWidth: '90%' },
   list: { alignSelf: 'stretch', marginTop: 30, gap: 16, paddingHorizontal: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -106,6 +106,6 @@ const styles = StyleSheet.create({
   tickDone: { backgroundColor: colors.text, borderColor: colors.text },
   tickNow: { borderColor: colors.primary },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
-  label: { flex: 1, fontFamily: font.medium, fontSize: 15, color: colors.text },
+  label: { flex: 1, fontFamily: font.medium, fontSize: 14, color: colors.text },
   note: { fontFamily: font.regular, fontSize: 13, color: colors.faint, marginTop: 28, textAlign: 'center', lineHeight: 19 },
 });

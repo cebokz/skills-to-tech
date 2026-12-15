@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCv } from '../../lib/cv-context';
+import { showFutureCv } from '../../lib/future-cv';
 import { haptic } from '../ui';
 import { colors, font } from '../../theme';
 
@@ -46,6 +47,7 @@ export default function RecommendedCourses({ job, onAdded }) {
       haptic.success();
       setList((l) => l.filter((x) => x.key !== c.key));
       onAdded?.(c.name);
+      showFutureCv(c.name); // first, the CV it will give you (locked)
     } catch (e) {
       haptic.error();
       setError(e.message);
@@ -107,12 +109,12 @@ export default function RecommendedCourses({ job, onAdded }) {
 }
 
 const styles = StyleSheet.create({
-  box: { marginTop: 16, backgroundColor: '#FFFAEB', borderRadius: 18, padding: 14 },
+  box: { marginTop: 16, backgroundColor: '#FFFAEB', borderRadius: 12, padding: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.2, color: '#B54708' },
   intro: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: '#344054', marginTop: 4, marginBottom: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#FEDF89' },
-  name: { fontFamily: font.bold, fontSize: 16, color: colors.text },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#FEDF89' },
+  name: { fontFamily: font.bold, fontSize: 15, color: colors.text },
   why: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: '#B54708', marginTop: 1 },
   course: { fontFamily: font.semibold, fontSize: 13, color: colors.primary, marginTop: 4 },
   add: {
@@ -120,7 +122,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,
     minWidth: 76,

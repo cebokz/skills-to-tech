@@ -23,9 +23,11 @@ export const firebaseConfig = {
  * Where the auth server (server/index.js) lives.
  * - Production / store builds: set EXPO_PUBLIC_API_URL (e.g. https://api.example.com).
  * - Development in Expo Go: uses the same laptop that serves the app, port 4000.
+ * - nextBuild: a server route that isn't deployed yet. In Expo Go it is answered by this computer
+ *   (server/scripts/next-build.js); a store build always uses the real server.
  */
-export function apiBaseUrl() {
-  if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
+export function apiBaseUrl({ nextBuild = false } = {}) {
+  if (!(__DEV__ && nextBuild) && process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
   const host = Constants.expoConfig?.hostUri?.split(':')[0] || 'localhost';
   return `http://${host}:4000`;
 }

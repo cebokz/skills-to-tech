@@ -36,17 +36,20 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, LayoutAnimation, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { go, useTabTop } from '../../../lib/nav';
 import { Ionicons } from '@expo/vector-icons';
 import { useCv } from '../../../lib/cv-context';
+import { useCertGoals } from '../../../lib/cert-goals';
 import NoCv from '../../../components/NoCv';
 import { dueInfo } from '../../../lib/chasing';
 import { Message, haptic } from '../../../components/ui';
 import { FadeInUp } from '../../../components/motion';
+import PageHeader from '../../../components/PageHeader';
+import NewsButtons from '../../../components/NewsButtons';
 import { TAB_BAR_SPACE } from '../../../components/TabBar';
 import JobSection from '../../../components/progress/JobSection';
 import HuntHero, { priority } from '../../../components/progress/HuntHero';
+import CalmProgress from '../../../components/progress/CalmProgress';
 import { colors, font, shadow } from '../../../theme';
 
 const DAY = 86400000;
@@ -78,7 +81,7 @@ function ProgressCard({ item, delay, onComplete }) {
     setBusy(true);
     haptic.tap();
     Animated.timing(fill, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    Animated.spring(tick, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 12 }).start();
+    Animated.spring(tick, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 0 }).start();
     await new Promise((r) => setTimeout(r, 500));
     haptic.success();
     try {
@@ -198,7 +201,8 @@ function Notice({ n, onDismiss }) {
 export default function Progress() {
   const { chasing, shortlist, loading, completeChase, baseline, notices, dismissNotice } = useCv();
   // Nothing here yet -> the shared step layout (same as Baseline and Jobs).
-  const empty = !loading && baseline !== undefined && !chasing.length && !shortlist.length;
+  const { goals } = useCertGoals(); // free certs they're going for show here too (CalmProgress)
+  const empty = !loading && baseline !== undefined && !chasing.length && !shortlist.length && !goals.length;
   // Courses for a shortlisted job live in that job's section; the rest show below.
   const otherSkills = chasing.filter((c) => !c.vacancyId || !shortlist.some((j) => j.vacancyId === c.vacancyId));
   const [notice, setNotice] = useState('');
@@ -232,7 +236,8 @@ export default function Progress() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <View style={styles.safe}>
+      <PageHeader title="In progress" sub="Finish your courses, then get your CV" right={<NewsButtons />} />
       <ScrollView ref={scroller} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {notices.map((n) => (
           <Notice key={n.id} n={n} onDismiss={() => dismissNotice(n.id).catch(() => {})} />
@@ -240,15 +245,15 @@ export default function Progress() {
         {empty ? (
           <NoCv
             step={3}
-            eyebrow="IN PROGRESS"
-            title="In progress"
             line="The jobs you choose, and the skills to learn for them, will show here."
             {...(baseline ? { done: 2, cardTitle: 'Choose a job first', action: { title: 'See your jobs', icon: 'arrow-forward', href: '/goal' } } : {})}
           />
+        ) : !loading ? (
+          // the calm page for everyone (owner 2026-12-15, before the build): one card per job, chevron course rows
+          <CalmProgress />
         ) : (
           <>
             <FadeInUp>
-              <Text style={styles.title}>In progress</Text>
               <Text style={styles.sub}>
                 {shortlist.length
                   ? `${shortlist.length === 1 ? '1 job' : `${shortlist.length} jobs`} on the go. Learn, get your ATS-ready CV, apply.`
@@ -304,29 +309,28 @@ export default function Progress() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
-  scroll: { padding: 20, paddingBottom: TAB_BAR_SPACE, flexGrow: 1 },
-  title: { fontFamily: font.extrabold, fontSize: 34, lineHeight: 40, color: colors.text, letterSpacing: -1, marginTop: 12 },
-  sub: { fontFamily: font.regular, fontSize: 16, lineHeight: 24, color: colors.muted, marginTop: 8 },
+  scroll: { padding: 16, paddingBottom: TAB_BAR_SPACE, flexGrow: 1 },
+  sub: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.muted, marginTop: 8 },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 32, marginBottom: 12 },
   h2: { fontFamily: font.bold, fontSize: 12, letterSpacing: 1.2, color: colors.muted },
   count: { fontFamily: font.bold, fontSize: 12, color: colors.accent },
-  card: { backgroundColor: colors.bg, borderRadius: 22, padding: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  card: { backgroundColor: colors.bg, borderRadius: 12, padding: 20, borderWidth: 1, borderColor: colors.border },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  name: { fontFamily: font.extrabold, fontSize: 18, color: colors.text, lineHeight: 23 },
-  notice: { backgroundColor: '#FFF6E8', borderRadius: 18, padding: 16, marginTop: 12, borderWidth: 1, borderColor: '#FEDF89' },
+  name: { fontFamily: font.extrabold, fontSize: 16, color: colors.text, lineHeight: 20 },
+  notice: { backgroundColor: '#FFF6E8', borderRadius: 12, padding: 16, marginTop: 12, borderWidth: 1, borderColor: '#FEDF89' },
   noticeTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  noticeTitle: { flex: 1, fontFamily: font.bold, fontSize: 16, color: '#B54708' },
-  noticeJob: { fontFamily: font.bold, fontSize: 15, color: colors.text, marginTop: 8 },
+  noticeTitle: { flex: 1, fontFamily: font.bold, fontSize: 15, color: '#B54708' },
+  noticeJob: { fontFamily: font.bold, fontSize: 14, color: colors.text, marginTop: 8 },
   noticeText: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: '#344054', marginTop: 4 },
   noticeBtns: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 10 },
   noticeBtnGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#FEDF89' },
-  noticeBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.text },
+  noticeBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.text },
   noticeBtnText: { fontFamily: font.bold, fontSize: 14, color: '#fff' },
   forJob: { fontFamily: font.semibold, fontSize: 13, color: colors.primary, marginTop: 4 },
   resources: { marginTop: 14, gap: 8 },
@@ -334,7 +338,7 @@ const styles = StyleSheet.create({
   resText: { flex: 1, fontFamily: font.semibold, fontSize: 14, color: colors.primary },
   closes: { fontFamily: font.medium, fontSize: 13, color: colors.muted, marginTop: 4 },
   daysBox: { alignItems: 'flex-end' },
-  days: { fontFamily: font.extrabold, fontSize: 40, lineHeight: 44, color: colors.text, letterSpacing: -1.5 },
+  days: { fontFamily: font.extrabold, fontSize: 30, lineHeight: 33, color: colors.text, letterSpacing: -1.5 },
   daysLabel: { fontFamily: font.semibold, fontSize: 12, color: colors.muted, marginTop: -2 },
   tick: {
     position: 'absolute',
@@ -356,13 +360,13 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 18,
     backgroundColor: colors.text,
-    borderRadius: 999,
+    borderRadius: 8,
     paddingVertical: 14,
   },
-  doneText: { fontFamily: font.bold, fontSize: 15, color: '#fff' },
+  doneText: { fontFamily: font.bold, fontSize: 14, color: '#fff' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 50, paddingHorizontal: 12 },
   emptyIcon: { width: 80, height: 80, alignItems: 'center', justifyContent: 'center', marginBottom: 22 },
   emptyInner: { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontFamily: font.extrabold, fontSize: 24, color: colors.text, textAlign: 'center' },
-  emptyBody: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center', marginTop: 8 },
+  emptyTitle: { fontFamily: font.extrabold, fontSize: 20, color: colors.text, textAlign: 'center' },
+  emptyBody: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: colors.muted, textAlign: 'center', marginTop: 8 },
 });

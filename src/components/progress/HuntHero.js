@@ -15,9 +15,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { jobStage } from '../../lib/job-stage';
 import { haptic } from '../ui';
+import { NightCard } from '../brand';
 import { brand, font, colors } from '../../theme';
 
-export const daysTo = (date) => Math.max(0, Math.ceil((new Date(`${date}T23:59:59`).getTime() - Date.now()) / 86400000));
+/** Whole days until a closing date: 0 = it closes today. The same count the Jobs tab shows. */
+export const daysTo = (date) => Math.max(0, Math.floor((new Date(`${date}T23:59:59`).getTime() - Date.now()) / 86400000));
 
 // how urgent a job's next step is - lower first
 export function priority(j) {
@@ -46,7 +48,7 @@ export default function HuntHero({ jobs, onMove }) {
   const urgent = d <= 3;
 
   return (
-    <View style={styles.hero}>
+    <NightCard style={styles.hero}>
       {next ? (
         <>
           <View style={styles.top}>
@@ -90,7 +92,7 @@ export default function HuntHero({ jobs, onMove }) {
         <View style={styles.sep} />
         <Stat n={applied} label="applied" />
       </View>
-    </View>
+    </NightCard>
   );
 }
 
@@ -104,7 +106,7 @@ function Stat({ n, label }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: '#0B0F1E', borderRadius: 24, padding: 20, marginTop: 20 },
+  hero: { marginTop: 20 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   eyebrow: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.4, color: colors.accentOnDark },
   when: {
@@ -113,38 +115,38 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 999,
+    borderRadius: 8,
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
   whenUrgent: { backgroundColor: 'rgba(253,176,34,0.14)' },
   whenText: { fontFamily: font.semibold, fontSize: 12, color: 'rgba(255,255,255,0.7)' },
-  what: { fontFamily: font.extrabold, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: '#fff', marginTop: 14 },
+  what: { fontFamily: font.extrabold, fontSize: 21, lineHeight: 26, letterSpacing: -0.8, color: '#fff', marginTop: 14 },
   detail: { fontFamily: font.semibold, fontSize: 14, color: colors.accentOnDark, marginTop: 4 },
-  job: { fontFamily: font.medium, fontSize: 15, color: 'rgba(255,255,255,0.7)', marginTop: 6 },
+  job: { fontFamily: font.medium, fontSize: 14, color: 'rgba(255,255,255,0.7)', marginTop: 6 },
   go: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     marginTop: 20,
-    backgroundColor: '#fff',
-    borderRadius: 999,
-    paddingVertical: 15,
+    backgroundColor: brand.gold,
+    borderRadius: 12,
+    paddingVertical: 16,
   },
   hint: { fontFamily: font.medium, fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,0.6)', marginTop: 14 },
-  goText: { fontFamily: font.bold, fontSize: 16, color: brand.ink },
+  goText: { fontFamily: font.bold, fontSize: 15, color: brand.ink },
   allSet: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  allSetText: { flex: 1, fontFamily: font.semibold, fontSize: 15, lineHeight: 21, color: '#fff' },
+  allSetText: { flex: 1, fontFamily: font.semibold, fontSize: 14, lineHeight: 20, color: '#fff' },
   stats: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 20,
     paddingTop: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.16)',
   },
   stat: { flex: 1, alignItems: 'center' },
   sep: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: 'rgba(255,255,255,0.16)' },
-  statN: { fontFamily: font.extrabold, fontSize: 20, lineHeight: 24, color: '#fff' },
+  statN: { fontFamily: font.extrabold, fontSize: 17, lineHeight: 20, color: '#fff' },
   statLabel: { fontFamily: font.medium, fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 2 },
 });

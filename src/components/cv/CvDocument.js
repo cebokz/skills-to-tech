@@ -7,9 +7,13 @@
  *     underline: optional Animated.Value 0..1 - draws the blue line under the
  *                name (the "ready to send" moment)
  *     onPhoto:   optional - makes the photo tappable (change photo)
+ *     future:    optional Set of lower-case names - certificates and skills
+ *                the person is still working towards, drawn in blue with a
+ *                lock (the locked "future CV", app/(app)/future-cv.js)
  */
 import { Animated, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, font } from '../../theme';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, brandFont as font } from '../../theme';
 
 function Section({ title, children }) {
   return (
@@ -20,11 +24,12 @@ function Section({ title, children }) {
   );
 }
 
-function Entry({ title, when, sub, bullets, links }) {
+function Entry({ title, when, sub, bullets, links, future }) {
   return (
-    <View style={styles.entry}>
+    <View style={[styles.entry, future && styles.futureEntry]}>
       <View style={styles.entryTop}>
-        <Text style={styles.entryTitle}>{title}</Text>
+        {future ? <Ionicons name="lock-closed" size={13} color={colors.primary} style={{ marginRight: -4 }} /> : null}
+        <Text style={[styles.entryTitle, future && { color: colors.primary }]}>{title}</Text>
         {when ? <Text style={styles.when}>{when}</Text> : null}
       </View>
       {sub ? <Text style={styles.sub}>{sub}</Text> : null}
@@ -47,7 +52,8 @@ function Entry({ title, when, sub, bullets, links }) {
   );
 }
 
-export default function CvDocument({ profile: p, name, photo, skills = [], onPhoto, underline }) {
+export default function CvDocument({ profile: p, name, photo, skills = [], onPhoto, underline, future }) {
+  const isFuture = (n) => !!future?.has(String(n || '').toLowerCase());
   const initials = name
     .split(' ')
     .map((x) => x[0])
@@ -124,7 +130,7 @@ export default function CvDocument({ profile: p, name, photo, skills = [], onPho
       {p.certifications.length ? (
         <Section title="CERTIFICATIONS">
           {p.certifications.map((c, i) => (
-            <Entry key={i} title={c.name} when={c.year} sub={c.issuer} links={c.links} />
+            <Entry key={i} title={c.name} when={c.year} sub={c.issuer} links={c.links} future={isFuture(c.name)} />
           ))}
         </Section>
       ) : null}
@@ -148,8 +154,15 @@ export default function CvDocument({ profile: p, name, photo, skills = [], onPho
         <Section title="KEY SKILLS">
           <View style={styles.skills}>
             {skills.map((s) => (
-              <Text key={s} style={styles.skill}>
-                {s}
+              <Text key={s} style={[styles.skill, isFuture(s) && styles.futureSkill]}>
+                {isFuture(s) ? (
+                  <>
+                    <Ionicons name="lock-closed" size={11} color={colors.primary} />
+                    {` ${s}`}
+                  </>
+                ) : (
+                  s
+                )}
               </Text>
             ))}
           </View>
@@ -206,6 +219,8 @@ const styles = StyleSheet.create({
   bullet: { flexDirection: 'row', gap: 10, marginTop: 6 },
   bulletDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.faint, marginTop: 10 },
   bulletText: { flex: 1, fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: '#475467' },
+  futureEntry: { backgroundColor: 'rgba(0,91,235,0.06)', borderRadius: 10, padding: 10, marginHorizontal: -10 },
+  futureSkill: { color: colors.primary, borderColor: colors.primary, backgroundColor: 'rgba(0,91,235,0.06)' },
   skills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   skill: {
     fontFamily: font.medium,

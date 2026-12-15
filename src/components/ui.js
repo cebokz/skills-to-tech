@@ -5,7 +5,7 @@
  *               ("I can see how far I am").
  *   Field       input that glows brand-blue when focused ("it's listening"),
  *               leading icon, Show/Hide eye, hint or live status line.
- *   Button      solid pill (primary blue / ink black / secondary / ghost) that springs under the finger + light haptic
+ *   Button      pill (primary = glowing brand gradient / ink black / secondary / ghost) that springs under the finger + light haptic
  *               ("it responded to me").
  *   Message     error/success banner that slides in, with icon.
  *   CodeInput   6 boxes, auto-advance, paste + SMS/email autofill; shakes and
@@ -17,8 +17,9 @@ import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { colors, font, shadow } from '../theme';
+import { colors, font, radius, shadow } from '../theme';
 import { FadeInUp } from './motion';
+import { BlueFill } from './brand';
 
 export const haptic = {
   tap: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}),
@@ -132,34 +133,40 @@ export const Field = forwardRef(function Field({ label, icon, secure, hint, hint
 // ------------------------------------------------------------------ Button --
 export function Button({ title, onPress, loading, disabled, variant = 'primary', icon }) {
   const scale = useRef(new Animated.Value(1)).current;
-  const spring = (v) => Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 8 }).start();
+  const spring = (v) => Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 50, bounciness: 0 }).start();
   const primary = variant === 'primary';
   const ghost = variant === 'ghost';
   const ink = variant === 'ink'; // solid black, no glow - the premium-minimal main button
-  const onDark = primary || ink;
+  const off = disabled && !loading; // a solid grey button, never a see-through one
+  const onDark = (primary || ink) && !off;
 
   const content = loading ? (
     <ActivityIndicator color={onDark ? colors.onPrimary : colors.primary} />
   ) : (
     <View style={s.btnRow}>
-      <Text style={[s.btnText, { color: onDark ? colors.onPrimary : ghost ? colors.text : colors.primary }]}>{title}</Text>
-      {icon ? <Ionicons name={icon} size={18} color={onDark ? colors.onPrimary : colors.primary} /> : null}
+      <Text style={[s.btnText, { color: off ? colors.muted : onDark ? colors.onPrimary : ghost ? colors.text : colors.primary }]}>{title}</Text>
+      {icon ? <Ionicons name={icon} size={18} color={off ? colors.muted : onDark ? colors.onPrimary : colors.primary} /> : null}
     </View>
   );
 
   return (
-    <Animated.View style={[{ transform: [{ scale }] }, (disabled || loading) && { opacity: 0.45 }]}>
+    <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable
         onPress={onPress}
         disabled={loading || disabled}
         onPressIn={() => {
           haptic.tap();
-          spring(0.96);
+          spring(0.98);
         }}
         onPressOut={() => spring(1)}
         accessibilityRole="button"
       >
-        <View style={[s.btn, primary ? s.primary : ink ? s.ink : ghost ? s.ghost : s.secondary]}>{content}</View>
+        <View style={[s.btnLift, primary && !off && s.primary]}>
+          <View style={[s.btn, off ? s.off : ink ? s.ink : ghost ? s.ghost : primary ? null : s.secondary]}>
+            {primary && !off ? <BlueFill /> : null}
+            {content}
+          </View>
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -180,7 +187,7 @@ export function Message({ error, success }) {
   useEffect(() => {
     if (text) {
       v.setValue(0);
-      Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
+      Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 0 }).start();
     }
   }, [text, v]);
   if (!text) return null;
@@ -324,7 +331,7 @@ export function Strength({ password }) {
 // ------------------------------------------------------------------ styles --
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  scroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 64, paddingBottom: 32 },
+  scroll: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 64, paddingBottom: 32 },
   sheet: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -341,15 +348,15 @@ const s = StyleSheet.create({
   iconBadge: {
     width: 56,
     height: 56,
-    borderRadius: 18,
+    borderRadius: 10,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 20,
   },
   stepText: { fontFamily: font.semibold, fontSize: 13, color: colors.muted, marginLeft: 6 },
-  title: { fontFamily: font.extrabold, color: colors.text, fontSize: 30, letterSpacing: -0.6, marginBottom: 6 },
-  subtitle: { fontFamily: font.regular, color: colors.muted, fontSize: 16, lineHeight: 23, marginBottom: 26 },
+  title: { fontFamily: font.extrabold, color: colors.text, fontSize: 22, letterSpacing: -0.6, marginBottom: 6 },
+  subtitle: { fontFamily: font.regular, color: colors.muted, fontSize: 15, lineHeight: 22, marginBottom: 26 },
   field: { marginBottom: 16 },
   label: { fontFamily: font.semibold, color: colors.text, fontSize: 14, marginBottom: 8 },
   inputRow: {
@@ -361,32 +368,34 @@ const s = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },
-  input: { flex: 1, fontFamily: font.medium, color: colors.text, fontSize: 16, paddingHorizontal: 12, paddingVertical: 16 },
+  input: { flex: 1, fontFamily: font.medium, color: colors.text, fontSize: 15, paddingHorizontal: 12, paddingVertical: 16 },
   eye: { paddingHorizontal: 14 },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   hint: { fontFamily: font.medium, color: colors.muted, fontSize: 13 },
-  btn: { borderRadius: 999, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', minHeight: 56 },
-  primary: { backgroundColor: colors.primary },
+  btnLift: { borderRadius: radius.control },
+  btn: { overflow: 'hidden', borderRadius: radius.control, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  primary: { backgroundColor: colors.primary, ...shadow.glow },
   btnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   secondary: { backgroundColor: colors.primarySoft },
+  off: { backgroundColor: '#DDE4EF' },
   ink: { backgroundColor: colors.text },
   ghost: { borderWidth: 1.5, borderColor: colors.border },
-  btnText: { fontFamily: font.bold, fontSize: 17, letterSpacing: 0.2 },
+  btnText: { fontFamily: font.bold, fontSize: 15, letterSpacing: 0.2 },
   link: { alignItems: 'center', paddingVertical: 14 },
-  linkText: { fontFamily: font.semibold, color: colors.primary, fontSize: 15 },
-  msg: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, padding: 14, marginBottom: 16 },
-  msgText: { flex: 1, fontFamily: font.semibold, fontSize: 15, lineHeight: 21 },
+  linkText: { fontFamily: font.semibold, color: colors.primary, fontSize: 14 },
+  msg: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 10, padding: 14, marginBottom: 16 },
+  msgText: { flex: 1, fontFamily: font.semibold, fontSize: 14, lineHeight: 20 },
   codeRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 24 },
   codeBox: {
     width: 48,
     height: 60,
-    borderRadius: 16,
+    borderRadius: 10,
     borderWidth: 1.5,
     backgroundColor: colors.field,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  codeChar: { fontFamily: font.bold, fontSize: 28, color: colors.text },
+  codeChar: { fontFamily: font.bold, fontSize: 21, color: colors.text },
   caret: { width: 2, height: 26, borderRadius: 1, backgroundColor: colors.primary },
   hiddenInput: { position: 'absolute', opacity: 0, width: 1, height: 1 },
   strength: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: -6, marginBottom: 16 },

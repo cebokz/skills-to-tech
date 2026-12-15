@@ -1,5 +1,12 @@
 {
   "projects": {
     "default": "eduapp-5aa3d"
+  },
+  "targets": {
+    "eduapp-5aa3d": {
+      "hosting": {
+        "share": ["skillstotech"]
+      }
+    }
   }
 }

@@ -40,7 +40,7 @@ export default function PrintPreview({ visible, onClose, onSend, sending, doc, s
     Animated.sequence([
       Animated.delay(180),
       Animated.timing(feed, { toValue: 1.04, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.spring(feed, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 6 }),
+      Animated.spring(feed, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 0 }),
     ]).start(() => haptic.success());
     // printer-feed ticks
     const ticks = [200, 420, 640, 860].map((ms) => setTimeout(() => haptic.select(), ms));
@@ -107,11 +107,11 @@ export default function PrintPreview({ visible, onClose, onSend, sending, doc, s
 }
 
 const styles = StyleSheet.create({
-  dim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(11,11,15,0.55)' },
+  dim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(11,11,15,0.55)' },
   solid: { backgroundColor: '#0B0F1E' },
   stage: { flex: 1, alignItems: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  heading: { flex: 1, fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: '#fff' },
+  heading: { flex: 1, fontFamily: font.bold, fontSize: 15, lineHeight: 19, color: '#fff' },
   x: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   window: { flex: 1, overflow: 'hidden', borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   page: {
@@ -123,5 +123,5 @@ const styles = StyleSheet.create({
   actions: { width: W - 40, marginTop: 18 },
   ready: { fontFamily: font.semibold, fontSize: 14, color: 'rgba(255,255,255,0.85)', textAlign: 'center', marginBottom: 14 },
   close: { alignItems: 'center', paddingVertical: 14 },
-  closeText: { fontFamily: font.semibold, fontSize: 15, color: 'rgba(255,255,255,0.8)' },
+  closeText: { fontFamily: font.semibold, fontSize: 14, color: 'rgba(255,255,255,0.8)' },
 });

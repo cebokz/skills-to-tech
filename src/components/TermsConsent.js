@@ -23,7 +23,7 @@ const POINTS = [
   ['briefcase-outline', 'We help you find tech jobs and courses. We cannot promise you a job.'],
   ['sparkles-outline', 'AI helps read your CV and can make mistakes. Check your CV before you send it.'],
   ['shield-checkmark-outline', 'Only upload your own, true CV and certificates.'],
-  ['lock-closed-outline', 'We never sell your information. You can delete your account any time.'],
+  ['lock-closed-outline', 'You can delete your account any time.'],
 ];
 
 function Check({ on, onPress, children, label }) {
@@ -63,8 +63,8 @@ export default function TermsConsent({ agree, onAgree, share, onShare }) {
           <View style={{ flex: 1 }}>
             <Text style={styles.pointText}>
               <Text style={styles.strong}>Sharing your CV with recruiters is your choice. </Text>
-              If you say yes, we may send your CV, name, email, skills and finished courses to recruiters and employers with jobs that may suit you, and they
-              may contact you.
+              If you say yes, recruiters and employers we invite can find you, see your skills and the courses you&apos;re doing, and open your CV with
+              your name, email and phone, and they may contact you. An AI helps them rank people, without your contact details.
             </Text>
             <Pressable
               onPress={() => (haptic.select(), onShare(!share))}
@@ -100,12 +100,12 @@ export default function TermsConsent({ agree, onAgree, share, onShare }) {
 }
 
 const styles = StyleSheet.create({
-  terms: { backgroundColor: colors.canvas, borderRadius: 18, padding: 16, gap: 14, marginBottom: 16 },
+  terms: { backgroundColor: colors.canvas, borderRadius: 12, padding: 16, gap: 14, marginBottom: 16 },
   termsEyebrow: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.1, color: colors.accent },
   point: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   num: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   numText: { fontFamily: font.bold, fontSize: 12, color: colors.primary },
-  pointText: { flex: 1, fontFamily: font.medium, fontSize: 15, lineHeight: 22, color: colors.text },
+  pointText: { flex: 1, fontFamily: font.medium, fontSize: 14, lineHeight: 21, color: colors.text },
   strong: { fontFamily: font.bold },
   shareRow: {
     flexDirection: 'row',
@@ -114,22 +114,22 @@ const styles = StyleSheet.create({
     marginTop: 10,
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: 10,
     padding: 12,
     backgroundColor: colors.bg,
   },
   shareRowOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  shareText: { flex: 1, fontFamily: font.bold, fontSize: 15, lineHeight: 21, color: colors.text },
+  shareText: { flex: 1, fontFamily: font.bold, fontSize: 14, lineHeight: 20, color: colors.text },
   optional: { fontFamily: font.bold, fontSize: 11, letterSpacing: 0.6, color: colors.muted, textTransform: 'uppercase' },
   revoke: { fontFamily: font.medium, fontSize: 13, lineHeight: 19, color: colors.muted, marginTop: 6 },
   links: { gap: 4, paddingLeft: 36 },
-  link: { fontFamily: font.bold, fontSize: 15, color: colors.primary, paddingVertical: 6 },
+  link: { fontFamily: font.bold, fontSize: 14, color: colors.primary, paddingVertical: 6 },
   check: {
     flexDirection: 'row',
     gap: 12,
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 16,
+    borderRadius: 10,
     padding: 14,
     marginBottom: 16,
     backgroundColor: colors.bg,
@@ -137,6 +137,6 @@ const styles = StyleSheet.create({
   checkOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  checkTitle: { fontFamily: font.bold, fontSize: 15, lineHeight: 21, color: colors.text },
+  checkTitle: { fontFamily: font.bold, fontSize: 14, lineHeight: 20, color: colors.text },
   tag: { alignSelf: 'flex-start', marginTop: 6, fontFamily: font.bold, fontSize: 11, letterSpacing: 0.6, color: colors.error, textTransform: 'uppercase' },
 });

@@ -1,0 +1,2230 @@
+<!DOCTYPE html>
+<!--
+  Skills to Tech - recruiter dashboard (share site, served at /recruiters/).
+  Invite-only: accounts are made with server/scripts/make-recruiter.js.
+  API: /recruiters/api/* (server/recruiter-routes.js, same origin via the
+  hosting rewrite in firebase.json). Sign-in uses the Firebase Auth REST API
+  with the app's public web key; the session lives in sessionStorage only, so
+  it ends when the tab closes. Everything from a CV is user text: always
+  rendered through esc() (highlighting runs on already-escaped text).
+-->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Find candidates - Skills to Tech for recruiters</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ===== Skills to Tech for Recruiters - design system =====
+   Feeling: a private, premium tool. Restraint (navy, ivory, one gold hairline),
+   depth (layered soft shadows), air, and one signature moment: the job drop zone. */
+:root{
+  --night:#050E2E;--navy:#0B1B4D;--navy2:#12266B;--blue:#005BEB;--sky:#0084FC;--deep:#003AD3;
+  --gold:#E8B931;--gold2:#FFD66B;--ivory:#F7F6F2;--canvas:#F4F6FB;--ink:#0B1020;--ink2:#2A3245;
+  --muted:#6B7488;--line:#E4E9F2;--line2:#D5DDEB;--soft:#EEF4FF;--ok:#0E7C4A;--warn:#8A6100;
+  --r:18px;--r2:12px;
+  --sh1:0 1px 2px rgba(11,27,77,.04),0 1px 1px rgba(11,27,77,.03);
+  --sh2:0 1px 2px rgba(11,27,77,.05),0 8px 24px -8px rgba(11,27,77,.10);
+  --sh3:0 2px 4px rgba(11,27,77,.06),0 24px 48px -16px rgba(11,27,77,.22);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{margin:0;font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--canvas);font-size:14.5px;line-height:1.5;font-feature-settings:"tnum" 1,"ss01" 1}
+button,input,select,textarea{font:inherit;color:inherit}
+::selection{background:rgba(232,185,49,.35)}
+.hidden{display:none!important}
+
+/* ---------- sign in ---------- */
+#login{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr;background:var(--ivory)}
+@media(max-width:900px){#login{grid-template-columns:1fr}.login-art{display:none!important}}
+.login-art{position:relative;overflow:hidden;background:radial-gradient(1200px 600px at 10% 0%,#1B3A9E 0%,transparent 60%),radial-gradient(900px 600px at 100% 100%,#0A2A8F 0%,transparent 55%),var(--night);color:#fff;padding:56px;display:flex;flex-direction:column;justify-content:space-between}
+.login-art::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 0 calc(100% - 1px),rgba(255,255,255,.04) 0) 0 0/100% 48px,linear-gradient(90deg,transparent 0 calc(100% - 1px),rgba(255,255,255,.04) 0) 0 0/48px 100%;mask:radial-gradient(circle at 30% 40%,#000,transparent 70%);pointer-events:none}
+.login-art img.logo{width:56px;height:56px;border-radius:16px;position:relative;z-index:1;box-shadow:0 10px 30px -8px rgba(0,132,252,.55)}
+.login-art h2{font-size:40px;line-height:1.1;letter-spacing:-.025em;margin:0 0 18px;max-width:520px;font-weight:700;position:relative;z-index:1}
+.login-art h2 em{font-style:normal;background:linear-gradient(90deg,var(--gold2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.login-art p{color:rgba(255,255,255,.72);max-width:460px;font-size:15.5px;margin:0;position:relative;z-index:1}
+.login-art .rule{height:1px;width:64px;background:linear-gradient(90deg,var(--gold),transparent);margin:0 0 22px;position:relative;z-index:1}
+.login-art small{color:rgba(255,255,255,.45);font-size:12px;letter-spacing:.04em;position:relative;z-index:1}
+.login-side{display:flex;align-items:center;justify-content:center;padding:32px}
+.login-card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:40px 36px;width:100%;max-width:400px;box-shadow:var(--sh3)}
+.login-card img.logo{width:48px;height:48px;border-radius:14px;margin-bottom:22px;box-shadow:0 8px 20px -8px rgba(0,91,235,.5)}
+.login-card h1{font-size:24px;margin:0 0 6px;letter-spacing:-.02em}
+.login-card p{color:var(--muted);margin:0 0 26px;font-size:14px}
+
+/* ---------- form controls ---------- */
+label{display:block;font-size:11.5px;font-weight:700;margin:0 0 7px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+input,select,textarea{width:100%;border:1px solid var(--line2);background:#fff;border-radius:12px;padding:11px 14px;outline:none;transition:border-color .2s,box-shadow .2s;box-shadow:var(--sh1)}
+input::placeholder,textarea::placeholder{color:#A3ABBD}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(0,91,235,.12)}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236B7488' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
+.field{margin-bottom:16px}
+.btn{position:relative;border:0;border-radius:12px;padding:11px 20px;font-weight:700;cursor:pointer;color:#fff;white-space:nowrap;letter-spacing:.005em;background:linear-gradient(180deg,var(--navy2),var(--navy));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 2px rgba(5,14,46,.25),0 6px 16px -6px rgba(5,14,46,.45);transition:transform .15s var(--ease),box-shadow .2s,filter .2s}
+.btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.btn:active{transform:none}
+.btn:disabled{opacity:.55;cursor:default;transform:none;filter:none}
+.btn.gold{color:var(--night);background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 2px rgba(120,80,0,.25),0 8px 20px -8px rgba(232,185,49,.6)}
+.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line2);box-shadow:var(--sh1)}
+.btn.ghost:hover{border-color:#B8C6E0;filter:none}
+.btn.small{padding:8px 14px;font-size:13px;border-radius:10px}
+.btn.full{width:100%;padding:13px}
+.link{background:none;border:0;color:var(--blue);cursor:pointer;padding:0;font-size:13px;font-weight:600}
+.link:hover{text-decoration:underline;text-underline-offset:3px}
+.err{color:#B42318;font-size:13px;margin:12px 0 0;min-height:18px}
+.note-ok{color:var(--ok);font-size:13px}
+
+/* ---------- top bar ---------- */
+header{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,rgba(5,14,46,.97),rgba(8,20,62,.97));backdrop-filter:blur(10px);color:#fff;padding:0 28px;height:66px;display:flex;align-items:center;gap:18px;box-shadow:0 1px 0 rgba(232,185,49,.25),0 10px 30px -12px rgba(5,14,46,.6)}
+header img{height:22px}
+header .tag{font-size:10.5px;font-weight:800;color:var(--gold);letter-spacing:.18em;text-transform:uppercase;padding:4px 9px;border:1px solid rgba(232,185,49,.4);border-radius:999px}
+nav{display:flex;gap:2px;margin-left:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);padding:4px;border-radius:14px}
+nav button{background:none;border:0;color:rgba(255,255,255,.66);padding:8px 16px;border-radius:10px;cursor:pointer;font-weight:600;font-size:13.5px;transition:all .2s var(--ease);display:flex;align-items:center;gap:6px}
+nav button:hover{color:#fff}
+nav button.on{background:#fff;color:var(--navy);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+nav .count{background:var(--gold);color:var(--night);border-radius:999px;padding:0 7px;font-size:11.5px;font-weight:800;line-height:18px}
+nav .spark{background:linear-gradient(90deg,var(--gold2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+nav button.on .spark{background:linear-gradient(90deg,#B8860B,#8A6100);-webkit-background-clip:text;background-clip:text}
+header .who{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:12.5px;color:rgba(255,255,255,.7)}
+header .who b{color:#fff;font-weight:700}
+.avatar{border:0;cursor:pointer;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--night);background:linear-gradient(135deg,var(--gold2),var(--gold));box-shadow:0 0 0 2px rgba(255,255,255,.12)}
+.meter{display:flex;align-items:center;gap:8px;margin-top:3px}
+.meter i{display:block;width:72px;height:4px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+.meter i b{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:9px}
+header .link{color:#9CC8FF;font-size:12px;margin-left:8px}
+
+/* ---------- page ---------- */
+main{max-width:1200px;margin:0 auto;padding:30px 28px 40px}
+.search{background:#fff;border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:var(--sh2)}
+.qrow{display:flex;gap:10px}
+.qrow input{font-size:16.5px;padding:15px 18px;border-radius:14px;padding-left:46px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%236B7488' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M12.5 12.5L17 17'/%3E%3C/svg%3E") no-repeat 16px center}
+.qrow .btn{padding:0 30px;border-radius:14px}
+.syntax{font-size:12px;color:var(--muted);margin:10px 4px 18px}
+.syntax code{background:var(--canvas);border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--ink2);font-size:11.5px}
+.filters{display:grid;grid-template-columns:1.6fr 1.2fr .8fr 1.1fr 1fr 1fr;gap:12px}
+@media(max-width:960px){.filters{grid-template-columns:1fr 1fr}nav{margin-left:6px}nav button{padding:8px 10px}}
+.filters .field{margin:0}
+.summary{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:26px 4px 12px;color:var(--muted);font-size:13.5px;flex-wrap:wrap}
+.summary b{color:var(--ink);font-weight:700}
+.list{display:grid;gap:14px}
+
+/* ---------- candidate card ---------- */
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;display:grid;grid-template-columns:1fr auto;gap:6px 22px;box-shadow:var(--sh2);transition:transform .25s var(--ease),box-shadow .25s,border-color .25s}
+.card:hover{transform:translateY(-2px);box-shadow:var(--sh3);border-color:var(--line2)}
+.card h3{margin:0;font-size:18px;letter-spacing:-.015em;display:flex;align-items:center;gap:10px}
+.badge{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;background:#E7F6EE;color:var(--ok);display:inline-flex;align-items:center;gap:5px}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(14,124,74,.15)}
+.meta{color:var(--muted);font-size:13px;margin-top:2px}
+.headline{margin:8px 0 0;font-size:14px;font-weight:600}
+.snippet{margin:12px 0 0;font-size:13.5px;color:var(--ink2);background:linear-gradient(90deg,#F6F9FF,#fff);border-left:2px solid var(--gold);padding:10px 14px;border-radius:0 10px 10px 0}
+mark{background:rgba(232,185,49,.32);color:inherit;border-radius:3px;padding:0 2px}
+.why{font-size:12px;color:var(--muted);margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{background:var(--canvas);border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12.5px;color:var(--ink2)}
+.chip.hit{background:var(--soft);border-color:#C9DBFF;color:var(--deep);font-weight:700}
+.rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:4px 22px;margin-top:12px}
+.row{font-size:13px;color:var(--ink2)}
+.row span{color:var(--muted)}
+.card .actions{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:180px}
+.star{background:#fff;border:1px solid var(--line2);color:var(--ink2);border-radius:12px;padding:9px 12px;cursor:pointer;font-weight:650;font-size:13px;transition:all .2s;box-shadow:var(--sh1)}
+.star:hover{border-color:var(--gold)}
+.star.on{background:linear-gradient(180deg,#FFF9E6,#FFF2CC);border-color:#EBCB6B;color:#7A5600}
+.mynote{font-size:12.5px;color:#7A5600;background:#FFF8E6;border:1px solid #F3E2AE;border-radius:10px;padding:7px 11px;margin-top:12px}
+.morebtn{margin-top:14px;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);background:#fff;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:650;color:var(--navy);cursor:pointer}
+.morebtn:hover{border-color:#B8C6E0}
+.morebtn .chev{color:var(--muted);transition:transform .2s}
+.morebtn.open .chev{transform:rotate(180deg)}
+.mcount{background:var(--navy);color:#fff;border-radius:999px;font-size:11px;padding:0 7px;line-height:18px}
+.more{margin-top:14px;padding-top:16px;border-top:1px solid var(--line)}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:960px){.mgrid{grid-template-columns:1fr 1fr}}
+.mgrid .field{margin:0}
+.mrow2{display:flex;gap:28px;flex-wrap:wrap;margin-top:14px;align-items:flex-start}
+.momentum{display:flex;flex-wrap:wrap;gap:6px}
+.momentum button{border:1px solid var(--line2);background:#fff;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600;color:var(--ink2);cursor:pointer;transition:all .15s}
+.momentum button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.checks{display:flex;flex-direction:column;gap:7px;padding-top:20px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--ink2);text-transform:none;letter-spacing:0;margin:0;cursor:pointer}
+.chk input{width:16px;height:16px;padding:0;box-shadow:none;accent-color:var(--navy)}
+/* ---------- candidate card ---------- */
+.chead{display:flex;gap:12px;align-items:flex-start}
+.cav{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--navy);background:linear-gradient(135deg,#EEF3FD,#DCE6F8);border:1px solid #D3DEF3}
+.card h3{font-size:17px;gap:10px;flex-wrap:wrap}
+.facts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-size:12.5px;color:var(--muted)}
+.facts span{display:inline-flex;align-items:center;gap:5px}
+.facts svg{color:#A3ABBD}
+.chip.more{background:#fff;border-style:dashed;color:var(--muted)}
+.details{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;margin:12px 0 0}
+@media(max-width:760px){.details{grid-template-columns:1fr}}
+.dl{min-width:0}
+.dl dt{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#98A1B3}
+.dl dd{margin:2px 0 0;font-size:13px;color:var(--ink2);line-height:1.45}
+.dl .more{color:var(--muted);font-size:12px}
+.learn-line span{display:inline-flex;align-items:center;gap:5px}
+.learn-line svg{color:var(--deep)}
+/* ---------- Search CVs: enterprise layout ---------- */
+.sbar{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--sh2);margin-bottom:18px}
+.sbar-in{display:flex;align-items:center;gap:10px;border:1px solid var(--line2);border-radius:12px;padding:4px 4px 4px 14px;transition:border-color .2s,box-shadow .2s}
+.sbar-in:focus-within{border-color:var(--blue);box-shadow:0 0 0 4px rgba(0,91,235,.12)}
+.sico{color:#98A1B3;display:flex}
+.sbar-in input{border:0;box-shadow:none;padding:11px 0;font-size:15.5px;background:none}
+.sbar-in input:focus{box-shadow:none}
+.sbar-in .btn{padding:11px 26px;border-radius:9px}
+.sbar .syntax{margin:9px 4px 0}
+.slayout{display:grid;grid-template-columns:280px 1fr;gap:22px;align-items:start}
+.slayout.nofilters{grid-template-columns:1fr}
+@media(max-width:980px){.slayout{grid-template-columns:1fr}}
+.sfilters{position:sticky;top:86px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh2);max-height:calc(100vh - 110px);overflow:auto}
+.sfhead{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:1}
+.sfhead h4{margin:0;font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.01em;text-transform:none;display:flex;align-items:center;gap:8px}
+.fgrp{padding:14px 18px;border-bottom:1px solid var(--line)}
+.fgrp h5{margin:0 0 10px;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#98A1B3}
+.fgrp .field{margin-bottom:10px}
+.fgrp .field:last-child{margin-bottom:0}
+.fgrp label{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink2);margin-bottom:5px}
+.fgrp input,.fgrp select{padding:8px 11px;font-size:13px;border-radius:9px;box-shadow:none}
+.fgrp select{padding-right:30px;background-position:right 11px center}
+.fgrp .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fgrp .chk{margin-top:8px}
+.eeq{margin:0;padding:14px 18px 16px;font-size:11.5px;color:var(--muted);line-height:1.5}
+.momentum{display:flex;flex-wrap:wrap;gap:6px}
+.momentum button{border:1px solid var(--line2);background:#fff;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600;color:var(--ink2);cursor:pointer;transition:all .15s}
+.momentum button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--ink2);text-transform:none;letter-spacing:0;cursor:pointer}
+.chk input{width:16px;height:16px;padding:0;box-shadow:none;accent-color:var(--navy)}
+.sresults{min-width:0}
+.toolbar{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin:2px 2px 14px}
+.tleft{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1}
+#summary{font-size:14px;color:var(--muted)}
+#summary b{color:var(--ink)}
+.achips{display:flex;flex-wrap:wrap;gap:6px}
+.achip{display:inline-flex;align-items:center;gap:4px;background:#F1F5FC;border:1px solid #DCE5F5;color:var(--navy);border-radius:8px;padding:3px 4px 3px 10px;font-size:12px;font-weight:600}
+.achip button{border:0;background:none;color:#7C88A3;cursor:pointer;font-size:15px;line-height:1;padding:0 4px;border-radius:5px}
+.achip button:hover{background:#DCE5F5;color:var(--ink)}
+.tright{display:flex;align-items:center;gap:8px}
+.tright .btn{display:inline-flex;align-items:center;gap:6px}
+.sortl{margin:0 0 0 6px;font-size:12px;font-weight:600;color:var(--muted);text-transform:none;letter-spacing:0}
+.tright select{width:auto;padding:7px 30px 7px 11px;font-size:13px;border-radius:9px;box-shadow:none;background-position:right 11px center}
+#searchErr:empty{display:none}
+.search-empty{padding:56px 24px}
+.search-empty h3{margin:12px 0 6px;font-size:17px;color:var(--ink);letter-spacing:-.01em}
+.search-empty p{margin:0 auto;max-width:460px;font-size:13.5px;line-height:1.55}
+.empty{background:#fff;border:1px dashed var(--line2);border-radius:var(--r);padding:44px;text-align:center;color:var(--muted)}
+.pager{display:flex;justify-content:center;gap:8px;margin:22px 0}
+.foot{color:var(--muted);font-size:12px;margin:34px auto 6px;line-height:1.6;max-width:760px;text-align:center}
+
+/* ---------- learning ---------- */
+.learn-line{font-size:12.5px;color:var(--ink2);margin-top:10px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.learn-line b{color:var(--deep)}
+.learn{grid-column:1/-1;border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.learn h5{margin:16px 0 8px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.learn h5:first-child{margin-top:0}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+@media(max-width:760px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{background:linear-gradient(180deg,#fff,#F8FAFE);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tile b{display:block;font-size:22px;line-height:1.15;color:var(--ink);letter-spacing:-.02em}
+.tile span{font-size:11.5px;color:var(--muted)}
+.dir{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.dir .chip.go{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+.jobs{display:grid;gap:10px}
+.jobp{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff}
+.jobp .top{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
+.bar{height:6px;background:#E8EDF6;border-radius:99px;overflow:hidden;margin:8px 0 7px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--sky),var(--deep));border-radius:99px;transition:width .6s var(--ease)}
+.bar.time i{background:linear-gradient(90deg,#C9D2E3,#A7B3CB)}
+.pill{font-size:11.5px;border-radius:999px;padding:2px 9px;margin:3px 4px 0 0;display:inline-block;background:var(--canvas);border:1px solid var(--line);color:var(--ink2)}
+.pill.done{background:#E7F6EE;border-color:#BFE6D0;color:var(--ok);font-weight:650}
+.pill.cert{background:var(--soft);border-color:#C9DBFF;color:var(--deep);font-weight:650}
+.pill.test{background:#FFF3E8;border-color:#F6D3B4;color:#9A4A00}
+.pill.no{background:#FDECEC;border-color:#F6C7C7;color:#B42318}
+.lrow{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:8px 0;border-bottom:1px solid var(--line)}
+.lrow:last-child{border-bottom:0}
+.lrow .sub{color:var(--muted);font-size:12px}
+.lrow .bar{width:130px;margin:6px 0 0 auto}
+
+/* ---------- the person ---------- */
+.story{margin:10px 0 0;font-size:15px;font-weight:600;color:var(--navy);line-height:1.45;letter-spacing:-.005em}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.bdg{font-size:11px;font-weight:700;border-radius:999px;padding:3px 10px;letter-spacing:.02em;border:1px solid transparent}
+.bdg.learning{background:var(--soft);border-color:#C9DBFF;color:var(--deep)}
+.bdg.switch{background:#F4EDFF;border-color:#DCC8FB;color:#5B21B6}
+.bdg.applying{background:#FFF3E8;border-color:#F6D3B4;color:#9A4A00}
+.bdg.cert{background:#E7F6EE;border-color:#BFE6D0;color:var(--ok)}
+.bdg.ready{background:linear-gradient(90deg,var(--gold2),var(--gold));color:var(--night)}
+.talk{position:relative;overflow:hidden;background:radial-gradient(600px 200px at 0 0,#1B3A9E,transparent 70%),var(--night);color:#fff;border-radius:18px;padding:20px 22px;margin:20px 0 8px;box-shadow:var(--sh2)}
+.talk::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.talk h4{color:var(--gold);margin:0 0 10px}
+.talk ul{margin:0;padding-left:18px}
+.talk li{margin:6px 0;font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.9)}
+.talk .btn{margin-top:14px}
+.draft{width:100%;min-height:220px;margin-top:10px;font-size:13px;color:var(--ink)}
+
+/* ---------- AI job match ---------- */
+.mhero{position:relative;border-radius:26px;padding:3px;background:linear-gradient(var(--night),var(--night)) padding-box,conic-gradient(from var(--a,0deg),rgba(232,185,49,.9),rgba(0,132,252,.6),rgba(232,185,49,.15),rgba(0,132,252,.6),rgba(232,185,49,.9)) border-box;border:1px solid transparent;animation:spin 8s linear infinite;box-shadow:var(--sh3)}
+@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes spin{to{--a:360deg}}
+.mhero-in{position:relative;overflow:hidden;border-radius:23px;background:radial-gradient(900px 400px at 50% -20%,#1B3A9E 0%,transparent 60%),var(--night);color:#fff;padding:34px;display:grid;grid-template-columns:1fr 280px;gap:28px}
+@media(max-width:900px){.mhero-in{grid-template-columns:1fr}}
+.drop{position:relative;border-radius:20px;border:1.5px dashed rgba(255,255,255,.22);background:rgba(255,255,255,.03);padding:40px 28px;text-align:center;transition:all .25s var(--ease);cursor:pointer}
+.drop:hover{border-color:rgba(232,185,49,.6);background:rgba(255,255,255,.05)}
+.drop.over{border-color:var(--gold);border-style:solid;background:rgba(232,185,49,.08);transform:scale(1.01);box-shadow:0 0 0 6px rgba(232,185,49,.12),0 20px 60px -20px rgba(232,185,49,.5)}
+.drop .ico{width:64px;height:64px;margin:0 auto 16px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(232,185,49,.22),rgba(0,132,252,.18));border:1px solid rgba(255,255,255,.12)}
+.drop h2{margin:0 0 8px;font-size:26px;letter-spacing:-.02em;font-weight:700}
+.drop h2 em{font-style:normal;background:linear-gradient(90deg,var(--gold2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.drop p{margin:0 auto 20px;color:rgba(255,255,255,.66);max-width:440px}
+.drop .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.drop .btn.ghost{background:rgba(255,255,255,.06);color:#fff;border-color:rgba(255,255,255,.18);box-shadow:none}
+.drop .types{margin-top:16px;font-size:11.5px;color:rgba(255,255,255,.42);letter-spacing:.08em;text-transform:uppercase}
+.pastebox{margin-top:18px;text-align:left}
+.pastebox textarea{min-height:170px;background:rgba(255,255,255,.96);font-size:14px}
+.mhero .err{color:#FFB4A8}
+.recent{font-size:13px}
+.recent label{color:rgba(255,255,255,.5)}
+.recent button{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);color:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;transition:all .2s}
+.recent button:hover{border-color:rgba(232,185,49,.5);background:rgba(255,255,255,.08)}
+.recent .meta{color:rgba(255,255,255,.5)}
+.dropveil{position:fixed;inset:0;z-index:20;background:rgba(5,14,46,.72);backdrop-filter:blur(6px);display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .2s}
+.dropveil.on{opacity:1}
+.dropveil div{border:2px dashed var(--gold);border-radius:28px;padding:60px 80px;color:#fff;text-align:center;font-size:26px;font-weight:700;letter-spacing:-.02em;background:rgba(5,14,46,.6)}
+.dropveil small{display:block;font-size:14px;font-weight:500;color:rgba(255,255,255,.6);margin-top:6px}
+.steps{display:flex;gap:0;margin:22px 0 4px;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--sh1)}
+.steps div{flex:1;padding:12px 16px;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px;border-right:1px solid var(--line)}
+.steps div:last-child{border-right:0}
+.steps .dot{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--canvas);border:1px solid var(--line2);color:var(--muted);flex:none}
+.steps .now{color:var(--ink);font-weight:650;background:linear-gradient(90deg,#FFFBEF,#fff)}
+.steps .now .dot{border-color:var(--gold);color:var(--night);background:var(--gold);animation:pulse 1.4s infinite}
+.steps .done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.steps .done{color:var(--ink2)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(232,185,49,.5)}50%{box-shadow:0 0 0 6px rgba(232,185,49,0)}}
+.jobcard{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:22px;padding:24px 26px;margin-top:18px;box-shadow:var(--sh2)}
+.jobcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(var(--gold),var(--blue))}
+.jobcard h3{margin:0;font-size:22px;letter-spacing:-.02em}
+.jobcard .lbl{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px;font-weight:800}
+.jobcard .chip.must{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:650}
+.progress{margin:18px 4px 8px;font-size:13.5px;color:var(--muted);display:flex;align-items:center;gap:14px}
+.progress .bar{flex:1;margin:0;height:5px}
+.mrow{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;display:grid;grid-template-columns:76px 1fr auto;gap:18px;align-items:start;box-shadow:var(--sh2);animation:pop .5s var(--ease);transition:box-shadow .25s,transform .25s var(--ease)}
+.mrow:hover{box-shadow:var(--sh3);transform:translateY(-2px)}
+.mrow.top1{border-color:#EBCB6B;box-shadow:0 0 0 1px #F3E2AE,var(--sh3)}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+.ring{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;position:relative}
+.ring span{background:#fff;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:21px;letter-spacing:-.03em;color:var(--ink);box-shadow:inset 0 1px 3px rgba(11,27,77,.08)}
+.rank{position:absolute;top:-6px;left:-6px;background:var(--navy);color:#fff;font-size:10.5px;font-weight:800;border-radius:999px;padding:1px 7px;box-shadow:0 0 0 2px #fff}
+.mrow.top1 .rank{background:linear-gradient(90deg,var(--gold2),var(--gold));color:var(--night)}
+.verdict{font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 10px;text-transform:uppercase;letter-spacing:.08em}
+.v-strong{background:#E7F6EE;color:var(--ok)}.v-potential{background:var(--soft);color:var(--deep)}.v-development{background:#FFF8E6;color:var(--warn)}.v-not_suitable{background:var(--canvas);color:var(--muted)}
+.why{margin-top:10px;font-size:12.5px}
+.why summary{cursor:pointer;color:var(--blue);font-weight:650;font-size:12.5px;width:max-content}
+.why table{width:100%;max-width:560px;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}
+.why th{text-align:left;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)}
+.why td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.why td .meta{font-size:11.5px}
+.why tr.tot td{border-bottom:0;font-weight:700}.v-good{background:var(--soft);color:var(--deep)}.v-possible{background:#FFF8E6;color:var(--warn)}.v-stretch{background:#FFF3E8;color:#9A4A00}.v-not_a_fit{background:var(--canvas);color:var(--muted)}
+.why1{font-size:15px;font-weight:600;margin:8px 0 0;color:var(--navy);line-height:1.45;letter-spacing:-.005em}
+.reqs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.rq{font-size:12px;border-radius:9px;padding:4px 9px;cursor:help;border:1px solid transparent;font-weight:550;transition:transform .15s}
+.rq:hover{transform:translateY(-1px)}
+.rq.met{background:#E7F6EE;border-color:#BFE6D0;color:var(--ok)}.rq.partial{background:#FFF8E6;border-color:#F3E2AE;color:var(--warn)}.rq.learning{background:var(--soft);border-color:#C9DBFF;color:var(--deep)}.rq.missing{background:#F6F7FA;border-color:var(--line);color:#98A1B3}
+.rq.nice{font-style:italic;opacity:.9}
+.rq.unv{border:1px dashed #C9A227}
+.mstats{font-size:12.5px;color:var(--muted);margin-top:10px;display:flex;flex-wrap:wrap;gap:4px 16px}
+.mstats b{color:var(--ink)}
+.mdetail{grid-column:2/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;font-size:13px;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
+@media(max-width:760px){.mdetail{grid-template-columns:1fr}}
+.mdetail h5{margin:8px 0 6px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.mdetail ul{margin:0;padding-left:16px}
+.mdetail li{margin:3px 0}
+.gapfix{background:linear-gradient(90deg,var(--soft),#fff);border:1px solid #C9DBFF;border-radius:12px;padding:9px 12px;color:var(--deep);font-size:12.5px;margin-top:6px}
+.skel{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;color:var(--muted);font-size:13.5px}
+.skel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(232,185,49,.08),transparent);transform:translateX(-100%);animation:shimmer 1.6s infinite}
+@keyframes shimmer{to{transform:translateX(100%)}}
+.legend{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 4px 14px}
+/* shortlist funnel */
+.funnel{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0 10px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 20px;box-shadow:var(--sh1)}
+.funnel i{font-style:normal;color:var(--line2);font-size:20px}
+.fstat b{display:block;font-size:24px;letter-spacing:-.03em;line-height:1.1}
+.fstat span{font-size:11.5px;color:var(--muted);letter-spacing:.02em}
+.fstat.gold b{background:linear-gradient(90deg,#B8860B,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.fnote{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.deepbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(90deg,#FFFBEF,#fff);border:1px solid #F3E2AE;border-radius:16px;padding:12px 16px;margin-bottom:12px;font-size:13.5px}
+.deepbar > div:first-child{flex:1;min-width:260px}
+.dbtns{display:flex;gap:8px;flex-wrap:wrap}
+.deeptag{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 9px;background:linear-gradient(90deg,var(--gold2),var(--gold));color:var(--night)}
+.quickrow{background:linear-gradient(180deg,#fff,#FCFDFF)}
+.mrow.picked{border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,185,49,.18),var(--sh2)}
+.pick{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;font-weight:600;color:var(--ink2);text-transform:none;letter-spacing:0;cursor:pointer}
+.pick input{width:16px;height:16px;padding:0;box-shadow:none;accent-color:var(--gold)}
+.busytag{color:var(--deep);font-weight:600}
+/* phone screen */
+.phone{grid-column:1/-1;margin-top:6px}
+.phone-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0 8px}
+.phone-head h5{margin:0}
+.pq{border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:10px;background:linear-gradient(180deg,#fff,#FBFCFE)}
+.pq .qn{font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+.pq .q{font-size:15px;font-weight:650;color:var(--navy);line-height:1.45;letter-spacing:-.005em}
+.pq .tests{font-size:12px;color:var(--muted);margin-top:4px}
+.pq .good{margin-top:12px;background:#F2FAF5;border:1px solid #CFEBDB;border-radius:12px;padding:10px 12px;font-size:13px;color:#1E4D35}
+.pq .good b{display:block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ok);margin-bottom:3px}
+.pq .lf{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:10px;font-size:12.5px}
+@media(max-width:760px){.pq .lf{grid-template-columns:1fr}}
+.pq .lf h6{margin:0 0 4px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.pq .lf ul{margin:0;padding-left:16px}
+.pq .lf .red li{color:#8F2A1E}
+.pq .cap{margin-top:12px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start}
+@media(max-width:760px){.pq .cap{grid-template-columns:1fr}}
+.pq textarea{min-height:64px;resize:vertical;font-size:13.5px}
+.rate{display:flex;flex-direction:column;gap:6px}
+.rate button{border:1px solid var(--line2);background:#fff;border-radius:10px;padding:6px 12px;font-size:12.5px;font-weight:650;cursor:pointer;color:var(--ink2);min-width:92px;transition:all .15s}
+.rate button.on.strong{background:#E7F6EE;border-color:#8FD1AE;color:var(--ok)}
+.rate button.on.ok{background:#FFF8E6;border-color:#EBCB6B;color:var(--warn)}
+.rate button.on.weak{background:#FDECEC;border-color:#EFA9A9;color:#B42318}
+.savedtag{font-size:11.5px;color:var(--ok);min-height:14px}
+.tally{display:inline-flex;gap:6px;align-items:center}
+.tally i{font-style:normal;font-weight:700;border-radius:999px;padding:1px 8px;font-size:11.5px}
+.tally .s{background:#E7F6EE;color:var(--ok)}.tally .o{background:#FFF8E6;color:var(--warn)}.tally .w{background:#FDECEC;color:#B42318}
+
+/* ---------- CV sheet ---------- */
+.overlay{position:fixed;inset:0;background:rgba(5,14,46,.6);backdrop-filter:blur(6px);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:40px 16px;z-index:10;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{background:#fff;border-radius:24px;max-width:1040px;width:100%;display:grid;grid-template-columns:1fr 300px;overflow:hidden;box-shadow:0 40px 100px -20px rgba(5,14,46,.6);animation:rise .35s var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+@media(max-width:860px){.sheet{grid-template-columns:1fr}}
+.cv{padding:34px 38px}
+.side{background:linear-gradient(180deg,#F8FAFE,#F3F6FC);border-left:1px solid var(--line);padding:26px}
+.side h4:first-child{margin-top:0}
+.cv h2{margin:0;font-size:28px;letter-spacing:-.025em}
+.contact{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0 4px;font-size:14px}
+.contact a{color:var(--blue);font-weight:650;text-decoration:none}
+.contact a:hover{text-decoration:underline;text-underline-offset:3px}
+h4{margin:24px 0 10px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.job{margin-bottom:14px}
+.job b{font-size:15px}
+.job ul{margin:6px 0 0 18px;padding:0}
+.job li{margin:3px 0}
+.side .btn,.side .star{width:100%;margin-bottom:8px;text-align:center}
+.side textarea{min-height:120px;resize:vertical;font-size:13.5px}
+.saved{font-size:12px;color:var(--ok);min-height:16px;margin-top:4px}
+/* ---------- saved ---------- */
+.mlayout{display:grid;grid-template-columns:270px 1fr;gap:22px;align-items:start}
+@media(max-width:980px){.mlayout{grid-template-columns:1fr}}
+.mmain{min-width:0}
+.mhero-in{grid-template-columns:1fr!important}
+.folders{position:sticky;top:86px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh2);max-height:calc(100vh - 110px);display:flex;flex-direction:column;overflow:hidden}
+.fhead{padding:18px 18px 12px}
+.fhead h4{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em;color:var(--ink);display:flex;align-items:center;gap:8px;text-transform:none}
+.fcount{font-size:11px;font-weight:700;color:var(--muted);background:var(--canvas);border:1px solid var(--line);border-radius:999px;padding:1px 8px;letter-spacing:0}
+.fhead p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+.newsearch{margin:0 18px 12px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;padding:10px 12px;font-weight:700;font-size:13.5px;color:#fff;cursor:pointer;background:linear-gradient(180deg,var(--navy2),var(--navy));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 12px -4px rgba(5,14,46,.4);transition:filter .2s}
+.newsearch:hover{filter:brightness(1.12)}
+.ffilter{margin:0 18px 10px;display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;color:#98A1B3;background:#fff}
+.ffilter:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,91,235,.12)}
+.ffilter input{border:0;box-shadow:none;padding:8px 0;font-size:13px;background:none}
+.ffilter input:focus{box-shadow:none}
+#folderList{overflow:auto;padding:0 10px 12px;border-top:1px solid var(--line)}
+.fgroup{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#98A1B3;padding:14px 8px 6px}
+.folder{display:grid;grid-template-columns:28px 1fr;gap:10px;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:10px;padding:10px 8px;cursor:pointer;margin-bottom:2px;transition:background .15s,border-color .15s;position:relative;color:inherit}
+.folder:hover{background:#F6F8FC}
+.folder:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.folder.on{background:#F4F7FD;border-color:#DCE5F5}
+.folder.on::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--gold)}
+.fico{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--canvas);border:1px solid var(--line);color:var(--navy)}
+.folder.on .fico{background:var(--navy);border-color:var(--navy);color:#fff}
+.ftitle{font-size:13.5px;font-weight:650;line-height:1.3;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fmeta{font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fstats{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:11.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.fstats span{display:inline-flex;align-items:center;gap:5px}
+.fstats span::before{content:"";width:6px;height:6px;border-radius:50%;background:#C3CCDC}
+.fstats .d::before{background:var(--gold)}
+.fstats .g::before{background:var(--ok)}
+.fscope{margin:0 18px 10px;display:flex;gap:8px;align-items:center}
+.seg{display:flex;background:var(--canvas);border:1px solid var(--line);border-radius:10px;padding:3px;flex:none}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:7px;font-size:12.5px;font-weight:650;color:var(--muted);cursor:pointer}
+.seg button.on{background:#fff;color:var(--navy);box-shadow:var(--sh1)}
+.fscope select{flex:1;min-width:0;padding:6px 30px 6px 10px;font-size:12.5px;border-radius:10px;background-position:right 10px center}
+.fowner{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink2);margin-top:4px}
+.fowner i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:9.5px;font-weight:800;color:#fff;background:var(--navy)}
+.fowner.me i{background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--night)}
+.ownerbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--ink2)}
+.readonly{margin:0 0 14px;background:#F4F7FD;border:1px solid #DCE5F5;border-radius:12px;padding:10px 14px;font-size:13px;color:var(--navy)}
+.fempty{padding:22px 10px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.5}
+.spec{margin-top:14px;border:1px solid var(--line);border-radius:14px;background:var(--canvas)}
+.spec summary{cursor:pointer;padding:10px 14px;font-weight:700;font-size:13px;color:var(--navy)}
+.spec pre{margin:0;padding:0 14px 14px;white-space:pre-wrap;font-family:inherit;font-size:13px;color:var(--ink2);max-height:360px;overflow:auto}
+.summarybox{margin-top:14px;background:linear-gradient(135deg,#F7FAFF,#fff);border:1px solid #D7E4FA;border-radius:14px;padding:14px 16px}
+.summarybox h5{margin:0 0 8px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--deep);font-weight:800}
+.summarybox ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--ink2)}
+.summarybox li{margin:4px 0}
+.savebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.savedname{font-weight:700;color:var(--navy);background:var(--canvas);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:13px}
+.savedlist{max-height:46vh;overflow:auto;margin:0 -4px;padding:0 4px}
+.sv{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;background:#fff;transition:border-color .2s}
+.sv:hover{border-color:var(--gold)}
+.sv .t{flex:1;min-width:0}
+.sv .t b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv .t span{font-size:12px;color:var(--muted)}
+.sv .x{background:none;border:0;color:#A3ABBD;cursor:pointer;font-size:16px;padding:4px}
+.sv .x:hover{color:#B42318}
+.free{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ok);background:#E7F6EE;border-radius:999px;padding:2px 8px}
+/* ---------- tokens ---------- */
+.tokens{display:flex;align-items:center;gap:7px;background:rgba(232,185,49,.12);border:1px solid rgba(232,185,49,.45);color:#fff;border-radius:999px;padding:6px 13px 6px 9px;cursor:pointer;font-size:13px;font-weight:600;transition:all .2s}
+.tokens:hover{background:rgba(232,185,49,.22)}
+.tokens .gem{width:18px;height:18px;border-radius:6px;transform:rotate(45deg);background:linear-gradient(135deg,var(--gold2),var(--gold));box-shadow:0 0 12px rgba(232,185,49,.6)}
+.tokens b{font-size:14px}
+.modal{position:fixed;inset:0;z-index:15;background:rgba(5,14,46,.62);backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px;animation:fade .2s}
+.mcard{width:100%;max-width:480px;background:#fff;border-radius:26px;overflow:hidden;box-shadow:0 40px 100px -20px rgba(5,14,46,.7);animation:rise .35s var(--ease)}
+.mtop{position:relative;background:radial-gradient(500px 220px at 50% -40%,#1B3A9E,transparent 70%),var(--night);color:#fff;padding:28px 30px 26px;text-align:center}
+.mtop::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.mtop .k{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:800}
+.mtop h3{margin:8px 0 4px;font-size:20px;letter-spacing:-.02em}
+.mtop .job{color:rgba(255,255,255,.62);font-size:13px;margin:0}
+.price{margin:20px 0 0;display:flex;align-items:baseline;justify-content:center;gap:8px}
+.price b{font-size:52px;line-height:1;letter-spacing:-.04em;background:linear-gradient(180deg,#fff,#FFE7A3);-webkit-background-clip:text;background-clip:text;color:transparent}
+.price span{color:rgba(255,255,255,.7);font-size:15px}
+.price small{display:block;color:rgba(255,255,255,.5);font-size:12.5px;margin-top:4px}
+.mbody{padding:22px 30px 26px}
+.ledger-row{display:flex;justify-content:space-between;font-size:13.5px;padding:9px 0;border-bottom:1px solid var(--line)}
+.ledger-row:last-child{border-bottom:0}
+.ledger-row b{font-variant-numeric:tabular-nums}
+.fine{font-size:12px;color:var(--muted);margin:14px 0 18px;line-height:1.55}
+.mbtns{display:flex;gap:10px}
+.mbtns .btn{flex:1;padding:13px}
+.short{background:#FFF8E6;border:1px solid #F3E2AE;color:#7A5600;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+.packs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 18px}
+.pack{border:1px solid var(--line2);border-radius:16px;padding:14px 10px;text-align:center;cursor:pointer;background:#fff;transition:all .2s var(--ease)}
+.pack:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:var(--sh2)}
+.pack b{display:block;font-size:24px;letter-spacing:-.03em}
+.pack span{font-size:11.5px;color:var(--muted)}
+.pack em{display:block;font-style:normal;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--warn);font-weight:800;margin-bottom:4px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:30;background:var(--night);color:#fff;border:1px solid rgba(232,185,49,.4);border-radius:14px;padding:12px 18px;font-size:13.5px;box-shadow:var(--sh3);animation:rise .35s var(--ease)}
+.toast b{color:var(--gold2)}
+/* ===== Desktop workspace (owner 2026-12-13: "always open on a computer - use the space; it feels fragile") =====
+   Full width, fixed-height panels that each scroll on their own, flat solid surfaces, no hover lifting. */
+:root{--hdr:66px;--gap:16px;--panel:1px solid #D9E1EE;--r:12px}
+main{max-width:none;padding:var(--gap) 20px 0}
+body.ws{overflow:hidden}
+/* Search CVs: filters | results | preview */
+.slayout{grid-template-columns:300px minmax(0,1fr) 460px;gap:var(--gap);height:calc(100vh - var(--hdr) - var(--gap));align-items:stretch}
+.slayout.nofilters{grid-template-columns:minmax(0,1fr) 460px}
+@media(max-width:1440px){.slayout{grid-template-columns:270px minmax(0,1fr) 400px}.slayout.nofilters{grid-template-columns:minmax(0,1fr) 400px}}
+@media(max-width:1180px){.slayout{grid-template-columns:250px minmax(0,1fr)}.slayout.nofilters{grid-template-columns:minmax(0,1fr)}.preview{display:none}}
+.sfilters{position:static;top:auto;height:100%;max-height:none;border:var(--panel);border-radius:var(--r);box-shadow:none;margin-bottom:var(--gap)}
+.sresults{display:flex;flex-direction:column;height:100%;min-height:0}
+.sbar{margin:0 0 12px;border:var(--panel);border-radius:var(--r);box-shadow:none;padding:12px}
+.toolbar{margin:0 0 10px;padding:0 2px}
+.rscroll{flex:1;min-height:0;overflow:auto;padding:0 4px var(--gap) 0;outline:none}
+.rscroll .foot{margin:22px auto 4px}
+.preview{height:calc(100% - var(--gap));overflow:auto;background:#fff;border:var(--panel);border-radius:var(--r)}
+/* solid cards: flat, crisp borders, a clear selected state, nothing jumps */
+.list{gap:10px}
+.card{border:var(--panel);border-radius:var(--r);box-shadow:none;padding:18px 20px;cursor:pointer;transition:border-color .12s,background .12s}
+.card:hover{transform:none;box-shadow:none;border-color:#B9C7DE;background:#FCFDFF}
+.card.sel{border-color:var(--navy);box-shadow:inset 4px 0 0 var(--navy);background:#FBFCFF}
+.card:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.card .actions{min-width:160px}
+.card .learn,.card [data-learn]{display:none}
+.mrow,.mrow:hover{transform:none}
+.mrow{border:var(--panel);border-radius:var(--r);box-shadow:none;animation:none}
+.mrow:hover{border-color:#B9C7DE;box-shadow:none}
+.search,.jobcard,.funnel,.deepbar,.summarybox,.sbar,.empty{border-radius:var(--r)}
+.jobcard,.funnel{box-shadow:none;border:var(--panel)}
+/* preview pane */
+.pv-head{padding:20px 22px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:1}
+.cav.lg{width:52px;height:52px;border-radius:14px;font-size:17px}
+.pv-head h3{margin:2px 0 0;font-size:20px;letter-spacing:-.02em}
+.pv-role{font-size:13.5px;color:var(--ink2);margin-top:2px}
+.pv-facts{margin-top:12px}
+.pv-actions{display:flex;gap:8px;margin-top:14px}
+.pv-actions .btn{flex:1}
+.pv-body{padding:4px 22px 22px}
+.pv-sec{padding:14px 0;border-bottom:1px solid var(--line)}
+.pv-sec:last-child{border-bottom:0}
+.pv-sec h5{margin:0 0 8px;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#98A1B3;display:flex;gap:6px;align-items:center}
+.pv-sec h5 .cnt{background:var(--canvas);border:1px solid var(--line);border-radius:999px;padding:0 7px;font-size:10.5px;color:var(--muted);letter-spacing:0}
+.pv-sec p{margin:0;font-size:13.5px;line-height:1.55;color:var(--ink2)}
+.pv-sec ul{margin:0;padding-left:16px;font-size:13px;color:var(--ink2);line-height:1.55}
+.pv-body .learn{border-top:0;padding-top:14px;margin-top:0}
+.pv-body .tiles{grid-template-columns:repeat(3,1fr)}
+.pv-privacy{margin:14px 0 0;font-size:11.5px;color:var(--muted)}
+.pv-empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:30px;gap:6px}
+.pv-empty svg{width:34px;height:34px;color:#C3CCDC}
+.pv-empty p{margin:6px 0 0;font-size:14px;color:var(--ink2)}
+.pv-empty small{font-size:12px}
+/* Match a job: folders full height, content scrolls beside it */
+.mlayout{height:calc(100vh - var(--hdr) - var(--gap));align-items:stretch;gap:var(--gap)}
+.folders{position:static;height:calc(100% - var(--gap));max-height:none;border:var(--panel);border-radius:var(--r);box-shadow:none}
+.mmain{height:100%;overflow:auto;padding:0 4px var(--gap) 0}
+.mhero{box-shadow:none}
+/* ===== Job searches panel, matched to the Filters panel ===== */
+.folders{background:#fff}
+.fhead{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.fhead h4{font-size:15px}
+.fhead p{font-size:11.5px}
+.newsearch{margin:14px 18px 10px;border-radius:9px;padding:9px 12px;font-size:13px;box-shadow:none}
+.fscope{margin:0 18px 10px}
+.fscope .seg{flex:1}
+.fscope .seg button{flex:1}
+.ffilter{margin:0 18px 12px;border-radius:9px}
+#folderList{padding:0;border-top:1px solid var(--line)}
+.fgroup{padding:12px 18px 6px;background:#FAFBFD;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
+.folder{grid-template-columns:30px 1fr;gap:12px;border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;padding:12px 18px 12px 16px}
+.folder:hover{background:#F7F9FD}
+.folder.on{background:#F1F5FC;border-color:var(--line)}
+.folder.on::before{left:0;top:0;bottom:0;width:3px;border-radius:0;background:var(--navy)}
+.fico{width:30px;height:30px;border-radius:8px}
+.ftitle{font-size:13.5px;font-weight:650}
+.fmeta{font-size:11.5px;margin-top:2px}
+.fstats{margin-top:6px;gap:2px 10px;font-size:11.5px;color:var(--muted)}
+.fstats span::before{width:5px;height:5px}
+.fstats .t{color:var(--ink2);font-weight:600}
+.fstats .t::before{background:var(--navy)}
+.fowner{margin-top:6px;font-size:11.5px;color:var(--ink2)}
+.fowner i{background:var(--navy);color:#fff}
+/* ===== Jobs tab ===== */
+.jlayout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:var(--gap);height:calc(100vh - var(--hdr) - var(--gap))}
+.jmain{height:100%;overflow:auto;padding:0 4px var(--gap) 0}
+.jcard{background:#fff;border:var(--panel);border-radius:var(--r);padding:20px 22px;margin-bottom:14px}
+.jc-h{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:14px}
+.jc-h h2{margin:6px 0 4px;font-size:21px;letter-spacing:-.02em}
+.jc-acts{display:flex;gap:8px}
+.jgrid{display:grid;grid-template-columns:2fr 1.4fr 1fr;gap:12px}
+#jSpec{font-size:13.5px;line-height:1.5}
+.jst{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:2px 7px}
+.st-draft{background:var(--canvas);color:var(--muted);border:1px solid var(--line)}
+.st-live{background:#E7F6EE;color:var(--ok);border:1px solid #BFE6D0}
+.st-closed{background:#F4F5F8;color:#98A1B3;border:1px solid var(--line)}
+.fstats .jst::before{display:none}
+.jint-h{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 2px 12px}
+.jint-h h3{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}
+.icard{display:block!important;margin-bottom:12px}
+.hist{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.hist-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.hist-h h5{margin:0;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#98A1B3}
+.hist-h .meta{text-transform:none;letter-spacing:0;font-weight:500}
+.hv{font-size:12.5px;font-weight:650;border-radius:8px;padding:4px 10px}
+.hv.ok{background:#E7F6EE;color:var(--ok)}
+.icard.rej{opacity:.75;padding:14px 18px}.icard.rej h3{font-size:15px}
+.rejtag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#8A2A1D;background:#FDECEA;border-radius:999px;padding:4px 10px}
+.hv.warn{background:#FFF6DA;color:#7A5600}
+.hfiles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.hfile{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:12.5px;background:#FBFCFE}
+.hfile span{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#98A1B3}
+.hfile em{font-style:normal;color:var(--muted)}
+.htimeline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.htimeline i{width:18px;height:1px;background:var(--line2)}
+.hv-step{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+.hv-step b{color:var(--ink);font-size:12.5px}
+.hv-step em{font-style:normal;font-size:10.5px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hv-step.cur{border-color:var(--navy);background:#F4F7FD}
+.hsum{font-size:12.5px;color:var(--ink2);margin-bottom:8px}
+.hg{margin-top:8px}
+.hg h6{margin:0 0 4px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.hg h6 em{font-style:normal;text-transform:none;letter-spacing:0;color:#9A4A00}
+.hc{font-size:12px;border-radius:7px;padding:2px 8px;border:1px solid var(--line)}
+.hc.self{background:#FFF6DA;border-color:#F0D98C;color:#7A5600}
+.hc.newer{background:#EEF3FD;border-color:#D3DEF3;color:var(--navy)}
+.hc.dropped,.hc.removed{background:#F4F5F8;color:#98A1B3;text-decoration:line-through}
+.hc.renamed{background:#F1EDFF;border-color:#DED5FF;color:var(--ai1)}
+.src-job{background:#E7F6EE;border-color:#BFE6D0;color:var(--ok)}
+/* ===== Shortlist by role ===== */
+.rgroup{margin-bottom:22px}
+.rg-h{display:flex;justify-content:space-between;align-items:center;padding:4px 2px 10px;border-bottom:2px solid var(--navy);margin-bottom:12px;position:sticky;top:0;background:var(--canvas);z-index:2}
+.rg-t{display:flex;gap:12px;align-items:center}
+.rg-t .fico{background:var(--navy);border-color:var(--navy);color:#fff;width:34px;height:34px;border-radius:10px}
+.rg-h h3{margin:0;font-size:17px;letter-spacing:-.015em}
+.rg-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.srcb{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 7px;border:1px solid transparent}
+.src-search{background:#EEF3FD;border-color:#D3DEF3;color:var(--navy)}
+.src-match{background:#F1EDFF;border-color:#DED5FF;color:var(--ai1)}
+.src-deep{background:#FFF6DA;border-color:#F0D98C;color:#7A5600}
+.srec{display:block!important;padding:16px 18px}
+.srec .actions{display:none}
+.sr-top{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.sr-right{display:flex;align-items:center;gap:8px;flex:none}
+.sr-score{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;border:3px solid var(--c);color:var(--ink)}
+.stage{width:auto;padding:6px 30px 6px 10px;font-size:12.5px;border-radius:9px;box-shadow:none;background-position:right 10px center;font-weight:650}
+.sr-src{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 0;font-size:12.5px}
+.sr-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:14px 22px;margin-top:12px}
+@media(max-width:1300px){.sr-grid{grid-template-columns:1fr}}
+.srec h5,.sr-q h5{margin:0 0 6px;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#98A1B3;display:flex;align-items:center;gap:6px}
+.sr-why p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink2)}
+.sr-q{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.sr-q .cnt{background:var(--canvas);border:1px solid var(--line);border-radius:999px;padding:0 7px;color:var(--muted);letter-spacing:0}
+.qa{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:6px;background:#FBFCFE}
+.qa summary{cursor:pointer;font-size:13.5px;color:var(--navy);line-height:1.45}
+.qa .good{margin-top:8px;background:#F2FAF5;border:1px solid #CFEBDB;border-radius:9px;padding:8px 10px;font-size:12.5px;color:#1E4D35}
+.qa .good b{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ok);margin-bottom:2px}
+.qa .lf{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:8px;font-size:12px}
+.qa .lf h6{margin:0 0 3px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.qa .lf ul{margin:0;padding-left:15px}
+.qa .red li{color:#8F2A1E}
+.sr-foot{display:grid;grid-template-columns:1fr auto;gap:12px;margin-top:12px;align-items:start}
+.sr-note{min-height:44px;font-size:13px;resize:vertical;box-shadow:none}
+.sr-acts{display:flex;flex-direction:column;gap:6px}
+.btn.danger{color:#B42318}
+.rolepick{display:flex;flex-wrap:wrap;gap:6px}
+.rp{border:1px solid var(--line2);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--navy);cursor:pointer}
+.rp:hover{border-color:var(--navy);background:#F4F7FD}
+/* ===== Match a job: the AI engine (owner 2026-12-13: "it must scream AI layer") ===== */
+:root{--ai1:#7C5CFF;--ai2:#00C2FF}
+.mlayout.withbrief{grid-template-columns:270px minmax(0,1fr) 380px}
+@media(max-width:1440px){.mlayout.withbrief{grid-template-columns:250px minmax(0,1fr) 340px}}
+@media(max-width:1180px){.mlayout.withbrief{grid-template-columns:250px minmax(0,1fr)}.insights{display:none}}
+.insights{height:calc(100% - var(--gap));overflow:auto;background:#fff;border:var(--panel);border-radius:var(--r)}
+.brief-h{display:flex;justify-content:space-between;align-items:baseline;padding:16px 18px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:1}
+.brief-h span:first-child{font-weight:700;font-size:15px}
+.jobcard.brief{border:0;border-radius:0;margin:0;padding:16px 18px;box-shadow:none}
+.jobcard.brief::before{display:none}
+.jobcard.brief h3{font-size:18px}
+.jobcard.brief .savebar{flex-direction:column;align-items:flex-start;gap:8px}
+/* hero */
+.mhero-in{position:relative;display:block!important;padding:26px 30px 30px!important;background:radial-gradient(900px 420px at 15% -10%,rgba(124,92,255,.35),transparent 60%),radial-gradient(800px 420px at 100% 0%,rgba(0,194,255,.22),transparent 55%),var(--night)!important}
+.neural{position:absolute;inset:0;pointer-events:none;opacity:.55;background-image:radial-gradient(rgba(255,255,255,.22) 1px,transparent 1.4px),radial-gradient(rgba(0,194,255,.35) 1px,transparent 1.6px);background-size:28px 28px,90px 90px;background-position:0 0,14px 22px;mask:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 78%);animation:drift 40s linear infinite}
+@keyframes drift{to{background-position:280px 140px,-180px 290px}}
+.engine-head{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.ai-chip{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#fff;padding:5px 11px;border-radius:999px;background:linear-gradient(90deg,rgba(124,92,255,.35),rgba(0,194,255,.25));border:1px solid rgba(255,255,255,.22);box-shadow:0 0 18px -4px rgba(124,92,255,.8)}
+.ai-chip.sm{font-size:10px;padding:3px 9px}
+.estatus{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:rgba(255,255,255,.75)}
+.estatus b{color:#fff}
+.estatus i{width:8px;height:8px;border-radius:50%;background:#2BD67B;box-shadow:0 0 0 0 rgba(43,214,123,.6);animation:live 2s infinite}
+@keyframes live{0%{box-shadow:0 0 0 0 rgba(43,214,123,.55)}70%{box-shadow:0 0 0 8px rgba(43,214,123,0)}100%{box-shadow:0 0 0 0 rgba(43,214,123,0)}}
+/* pipeline */
+.pipeline{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.pipeline::before{content:"";position:absolute;left:12%;right:12%;top:26px;height:2px;background:linear-gradient(90deg,rgba(124,92,255,.5),rgba(0,194,255,.5));opacity:.5}
+.pipeline.running::after{content:"";position:absolute;top:24px;left:12%;width:60px;height:6px;border-radius:6px;background:linear-gradient(90deg,transparent,#fff,transparent);filter:blur(1px);animation:flow 1.6s linear infinite}
+@keyframes flow{from{left:12%}to{left:82%}}
+.pnode{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;color:#fff}
+.pico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:rgba(10,18,52,.85);border:1px solid rgba(255,255,255,.16);color:#B9C8FF;margin-bottom:6px;transition:all .3s;position:relative;z-index:1}
+.pnode b{font-size:13.5px}
+.pwho{font-size:11.5px;color:#9FD8FF;font-weight:600}
+.pcost{font-size:11px;color:rgba(255,255,255,.5)}
+.pnode[data-node="3"] .pico{color:var(--gold2);border-color:rgba(232,185,49,.4)}
+.pnode.now .pico{border-color:transparent;color:#fff;background:linear-gradient(135deg,var(--ai1),var(--ai2));box-shadow:0 0 0 4px rgba(124,92,255,.25),0 0 30px rgba(0,194,255,.55);animation:thinking 1.2s ease-in-out infinite}
+@keyframes thinking{50%{box-shadow:0 0 0 8px rgba(124,92,255,.12),0 0 44px rgba(0,194,255,.75)}}
+.pnode.done .pico{background:rgba(43,214,123,.16);border-color:rgba(43,214,123,.55);color:#2BD67B}
+.drop{border-color:rgba(255,255,255,.2)!important;background:rgba(255,255,255,.035)!important}
+.drop .ico{background:linear-gradient(135deg,rgba(124,92,255,.35),rgba(0,194,255,.25))!important}
+/* AI activity log */
+.ailog{margin-top:16px;background:#0A1233;border:1px solid #1E2A5A;border-radius:var(--r);padding:14px 16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:#C9D4FF;box-shadow:inset 0 0 40px rgba(124,92,255,.12)}
+.ailog-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+.ailog-h .meta{color:#2BD67B;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.ll{padding:3px 0;opacity:.7;animation:typein .35s ease}
+.ll.cur{opacity:1;color:#fff}
+.ll .lt{color:#5B6BA8;margin-right:10px}
+.ll .ok{color:#2BD67B}
+.caret{display:inline-block;width:7px;height:13px;background:var(--ai2);margin-left:4px;vertical-align:-2px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+@keyframes typein{from{opacity:0;transform:translateX(-4px)}}
+/* AI shortlist header */
+.aihead{background:linear-gradient(135deg,#0B1440,#101D55);color:#fff;border-radius:var(--r);padding:18px 20px;margin-bottom:12px;position:relative;overflow:hidden}
+.aihead::after{content:"";position:absolute;inset:0;background:radial-gradient(500px 200px at 100% 0,rgba(0,194,255,.22),transparent 60%),radial-gradient(400px 200px at 0 0,rgba(124,92,255,.25),transparent 60%);pointer-events:none}
+.aih-top{position:relative;z-index:1;display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.aihead h2{margin:8px 0 4px;font-size:20px;letter-spacing:-.02em}
+.aihead .meta{color:rgba(255,255,255,.62);font-size:12.5px;margin:0}
+.aih-cost{text-align:right;font-weight:800;font-size:15px;color:var(--gold2);white-space:nowrap}
+.aih-cost span{display:block;font-size:11.5px;font-weight:600;color:rgba(255,255,255,.6)}
+.tline{position:relative;z-index:1;display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+.tline i{flex:1;min-width:18px;height:1px;background:linear-gradient(90deg,rgba(124,92,255,.6),rgba(0,194,255,.6))}
+.tstage{display:flex;flex-direction:column;align-items:flex-start;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 12px;min-width:120px}
+.tstage b{font-size:18px;line-height:1.1}
+.tstage span{font-size:11.5px;color:rgba(255,255,255,.7)}
+.tstage em{font-style:normal;font-size:10.5px;color:#9FD8FF;margin-top:2px}
+.tstage.gold b{color:var(--gold2)}
+.tstage.gold em{color:var(--gold2)}
+.ai-tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ai1);background:#F1EDFF;border:1px solid #DED5FF;border-radius:6px;padding:1px 6px;margin-right:8px;vertical-align:2px}
+.deeptag{background:linear-gradient(90deg,var(--gold2),var(--gold))}
+@media print{header,.search,.summary,.list,.pager,.foot,.side,.talk,.badges,.dropveil{display:none!important}.overlay{position:static;background:none;padding:0;backdrop-filter:none}.sheet{display:block;box-shadow:none}.cv{padding:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+
+<section id="login">
+  <div class="login-art">
+    <img class="logo" src="/icon.png" alt="Skills to Tech">
+    <div>
+      <div class="rule"></div>
+      <h2>Meet the people who are <em>already becoming</em> who you need.</h2>
+      <p>Search career-switchers by their whole CV, see exactly what they're learning, and drop in a job to get a ranked, explained shortlist in about a minute.</p>
+    </div>
+    <small>FOR RECRUITERS · BY INVITATION</small>
+  </div>
+  <div class="login-side">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <img class="logo" src="/icon.png" alt="Skills to Tech">
+    <h1>Recruiter sign in</h1>
+    <p>Search people who chose to share their CV with recruiters. Access is by invitation.</p>
+    <div class="field"><label for="email">Work email</label><input id="email" type="email" required autocomplete="username"></div>
+    <div class="field"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"></div>
+    <button class="btn full" id="signinBtn">Sign in</button>
+    <div style="margin-top:12px"><button type="button" class="link" id="forgot">Forgot password?</button></div>
+    <div class="err" id="loginErr"></div>
+  </form>
+  </div>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <img src="/wordmark.png" alt="Skills to Tech">
+    <span class="tag">Recruiters</span>
+    <nav><button id="tabSearch" class="on">Search CVs</button><button id="tabMatch"><span class="spark">✦</span> Match a job</button><button id="tabJobs">Jobs</button><button id="tabShort">Shortlist<span class="count" id="shortCount">0</span></button></nav>
+    <div class="who">
+      <button class="tokens" id="tokenPill" title="Your tokens for AI deep searches (1 token = R1)"><span class="gem"></span><b id="tokenBal">0</b> tokens</button>
+      <div style="text-align:right"><b id="whoName"></b> · <span id="whoCompany"></span>
+        <div class="meter"><button class="link" id="signout" style="margin-left:0">Sign out</button></div></div>
+      <button class="avatar" id="avatar" title="Your saved searches"></button>
+    </div>
+  </header>
+  <main>
+    <section id="matchView" class="hidden">
+     <div class="mlayout">
+      <aside class="folders" aria-label="Job searches">
+        <div class="fhead">
+          <div><h4>Job searches <span class="fcount" id="folderCount">0</span></h4><p>Auto-saved · free to reopen</p></div>
+        </div>
+        <button class="newsearch" id="newSearch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New search</button>
+        <div class="fscope hidden" id="fScope">
+          <div class="seg" role="tablist"><button data-scope="mine" class="on">Mine</button><button data-scope="team">Team</button></div>
+          <select id="fOwner" aria-label="Filter by recruiter"><option value="">Everyone</option></select>
+        </div>
+        <div class="ffilter"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="folderFilter" placeholder="Filter searches" autocomplete="off" aria-label="Filter job searches"></div>
+        <div id="folderList" role="list"></div>
+      </aside>
+      <div class="mmain">
+      <div class="mhero" id="heroWrap"><form class="mhero-in" id="matchForm">
+        <div class="neural" aria-hidden="true"></div>
+        <div class="engine-head">
+          <span class="ai-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg> AI recruiting engine</span>
+          <span class="estatus" id="engineStatus"><i></i>Engine online</span>
+        </div>
+        <div class="pipeline" id="pipeline">
+          <div class="pnode" data-node="0"><span class="pico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><b>Read the advert</b><span class="pwho">Claude Haiku</span><span class="pcost">must-haves · keywords</span></div>
+          <div class="pnode" data-node="1"><span class="pico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M8 11h6M11 8v6"/></svg></span><b>Search everyone</b><span class="pwho">Skills to Tech index</span><span class="pcost">meaning match · free</span></div>
+          <div class="pnode" data-node="2"><span class="pico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h4V9H4zM10 18h4V5h-4zM16 18h4v-6h-4z"/></svg></span><b>Rank &amp; explain</b><span class="pwho">Claude Haiku</span><span class="pcost">every requirement judged</span></div>
+          <div class="pnode" data-node="3"><span class="pico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></span><b>Deep check</b><span class="pwho">Claude Opus</span><span class="pcost">on request · evidence</span></div>
+        </div>
+        <div>
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Drop a job advert, or choose a file">
+            <div class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFD66B" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></div>
+            <h2>Drop a job advert. <em>Discover, assess and shortlist.</em></h2>
+            <p>The engine reads the advert, searches everyone sharing their CV by meaning, not just keywords, and ranks the best with a transparent score and reasons. Then deep-check the ones worth a call.</p>
+            <div class="acts">
+              <button type="button" class="btn gold" id="pickFile">Choose a file</button>
+              <button type="button" class="btn ghost" id="pasteToggle">Paste the text instead</button>
+            </div>
+            <div class="types">PDF · Word · Screenshot · Text</div>
+            <input type="file" id="fileIn" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*" hidden>
+          </div>
+          <div class="pastebox hidden" id="pasteBox">
+            <textarea id="jobText" placeholder="Paste the whole advert: title, duties, requirements, nice-to-haves…"></textarea>
+            <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="btn gold" id="matchBtn">✦ Find my candidates</button></div>
+          </div>
+          <div class="err" id="matchErr"></div>
+        </div>
+      </form></div>
+      <div id="matchOut"></div>
+      </div>
+      <aside class="insights hidden" id="insights" aria-label="Job brief"></aside>
+     </div>
+    </section>
+    <section id="jobsView" class="hidden">
+      <div class="jlayout">
+        <aside class="folders jlist">
+          <div class="fhead"><div><h4>Your jobs <span class="fcount" id="jobCount">0</span></h4><p>Shown to candidates in the app · spec only</p></div></div>
+          <button class="newsearch" id="newJob"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Post a job</button>
+          <div id="jobList" role="list"></div>
+        </aside>
+        <div class="jmain" id="jobMain"></div>
+      </div>
+    </section>
+    <div class="slayout" id="slayout">
+      <aside class="sfilters" id="sfilters" aria-label="Filters">
+        <div class="sfhead"><h4>Filters <span class="fcount" id="filterCount">0</span></h4><button class="link" id="clear" type="button">Clear all</button></div>
+        <div class="fgrp"><h5>Skills &amp; keywords</h5><div class="field"><label for="skills">Must-have skills</label><input id="skills" placeholder="SQL, Power BI"></div><div class="field"><label for="title">Job title held</label><input id="title" placeholder="e.g. helpdesk, analyst"></div><div class="field"><label for="cert">Certification or course</label><input id="cert" placeholder="e.g. CompTIA, AWS, SAP"></div></div>
+        <div class="fgrp"><h5>Location</h5><div class="field"><label for="province">Province</label><select id="province"><option value="">Any province</option></select></div><div class="field"><label for="location">Town or area</label><input id="location" placeholder="e.g. Johannesburg"></div></div>
+        <div class="fgrp"><h5>Experience</h5><div class="pair"><div class="field"><label for="minYears">Min. years</label><input id="minYears" type="number" min="0" max="50" placeholder="Any"></div><div class="field"><label for="maxYears">Max. years</label><input id="maxYears" type="number" min="0" max="50" placeholder="Any"></div></div></div>
+        <div class="fgrp"><h5>Education</h5><div class="field"><label for="education">Level</label><select id="education"><option value="">Any level</option><option value="matric">Matric or higher</option><option value="diploma">Diploma / certificate +</option><option value="degree">Degree or higher</option><option value="postgrad">Postgraduate</option></select></div><div class="field"><label for="field">Field of study</label><input id="field" placeholder="e.g. Information Systems"></div></div>
+        <div class="fgrp"><h5>Career</h5><div class="field"><label for="heading">Heading towards</label><select id="heading"><option value="">Any direction</option></select></div><div class="field"><label>Momentum</label><div class="momentum" id="momentum"><button type="button" data-mom="learning">Learning now</button><button type="button" data-mom="switch">Career switcher</button><button type="button" data-mom="applying">Applying</button><button type="button" data-mom="cert">Certified</button><button type="button" data-mom="ready">Job-ready</button></div></div></div>
+        <div class="fgrp"><h5>Activity &amp; language</h5><div class="field"><label for="active">Active on Skills to Tech</label><select id="active"><option value="">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></div><div class="field"><label for="language">Language (from CV)</label><select id="language"><option value="">Any language</option></select></div><label class="chk"><input type="checkbox" id="licence"> Driver's licence (in CV)</label></div>
+        <div class="fgrp"><h5>Display</h5><label class="chk"><input type="checkbox" id="hideShortlisted"> Hide people I've shortlisted</label><label class="chk"><input type="checkbox" id="hideViewed"> Hide CVs I've already opened</label></div>
+        <p class="eeq">No filters on gender, age, race or disability: screening on these could be unfair discrimination under the Employment Equity Act.</p>
+      </aside>
+      <div class="sresults">
+        <form class="sbar" id="searchForm">
+          <div class="sbar-in">
+            <span class="sico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+            <input id="q" placeholder='Search the whole CV: e.g. "business analyst" OR "systems analyst" sql -senior' autocomplete="off" aria-label="Search CVs">
+            <button class="btn" id="searchBtn">Search</button>
+          </div>
+          <div class="syntax">Words are combined (AND) &nbsp;·&nbsp; <code>"exact phrase"</code> &nbsp;·&nbsp; <code>python OR java</code> &nbsp;·&nbsp; <code>-senior</code> leaves out job titles with that word</div>
+        </form>
+        <div class="toolbar" id="toolbar">
+          <div class="tleft"><span id="summary"></span><div class="achips" id="activeChips"></div></div>
+          <div class="tright">
+            <button class="btn ghost small" id="saveSearch" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg> Save search</button>
+            <label class="sortl" for="sort">Sort</label><select id="sort"><option value="relevance">Best match</option><option value="active">Recently active</option><option value="experience">Most experience</option><option value="newest">Newest members</option><option value="learning">Most active learners</option></select>
+          </div>
+        </div>
+        <div id="searchErr" class="err"></div>
+        <div class="rscroll" id="rscroll" tabindex="-1">
+          <div class="list" id="results"></div>
+          <div class="pager" id="pager"></div>
+          <p class="foot">Every candidate here chose to share their CV with recruiters and can withdraw that at any time. Search results hide contact details; opening a CV shows them and is logged. Use them only to contact people about real opportunities, and don't pass them on.</p>
+        </div>
+      </div>
+      <aside class="preview" id="preview" aria-label="Candidate preview"></aside>
+    </div>
+  </main>
+</section>
+
+<div class="overlay hidden" id="overlay"><div class="sheet" id="sheet"></div></div>
+<div class="modal hidden" id="modal"><div class="mcard" id="mcard"></div></div>
+<div class="dropveil" id="dropveil"><div>Drop to match this job<small>PDF, Word, screenshot or text</small></div></div>
+
+<script>
+const API_KEY = 'AIzaSyBA7foTJ6BpRlbGEkTqGEb53Kt2_kAplg0'; // public Firebase web key (src/config.js) - not a secret
+const IDT = 'https://identitytoolkit.googleapis.com/v1/accounts:';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '');
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Escape, then wrap search terms in <mark> (terms are escaped too, so no HTML gets in). */
+function hl(text, terms) {
+  let out = esc(text);
+  const ts = [...new Set((terms || []).map((t) => t.trim()).filter((t) => t.length > 1))].sort((a, b) => b.length - a.length);
+  if (!ts.length) return out;
+  const re = new RegExp(`\\b(${ts.map((t) => reEsc(esc(t)).replace(/\s+/g, '[^a-z0-9<>]+')).join('|')})`, 'gi');
+  return out.replace(re, '<mark>$1</mark>');
+}
+const ago = (ms) => {
+  if (!ms) return '';
+  const d = Math.floor((Date.now() - ms) / 864e5);
+  return d <= 0 ? 'active today' : d === 1 ? 'active yesterday' : d < 30 ? `active ${d} days ago` : d < 365 ? `active ${Math.floor(d / 30)} mo ago` : 'active over a year ago';
+};
+
+// ---------------------------------------------------------------- session
+let session = JSON.parse(sessionStorage.getItem('s2t-rec') || 'null'); // { idToken, refreshToken, exp }
+const save = (s) => { session = s; s ? sessionStorage.setItem('s2t-rec', JSON.stringify(s)) : sessionStorage.removeItem('s2t-rec'); };
+async function token() {
+  if (!session) throw Object.assign(new Error('signed out'), { status: 401 });
+  if (Date.now() < session.exp - 60e3) return session.idToken;
+  const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(session.refreshToken)}` });
+  if (!r.ok) { save(null); throw Object.assign(new Error('signed out'), { status: 401 }); }
+  const j = await r.json();
+  save({ idToken: j.id_token, refreshToken: j.refresh_token, exp: Date.now() + Number(j.expires_in) * 1000 });
+  return session.idToken;
+}
+async function api(path, opts = {}) {
+  const r = await fetch(`/recruiters/api${path}`, { ...opts, headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong. Please try again.'), { status: r.status });
+  return j;
+}
+function authError(code = '') {
+  if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(code)) return 'Wrong email or password.';
+  if (/TOO_MANY_ATTEMPTS/.test(code)) return 'Too many tries. Please wait a few minutes.';
+  if (/USER_DISABLED/.test(code)) return 'This account has been switched off.';
+  return 'Could not sign in. Please try again.';
+}
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('loginErr').textContent = ''; $('signinBtn').disabled = true;
+  try {
+    const r = await fetch(`${IDT}signInWithPassword?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('email').value.trim(), password: $('password').value, returnSecureToken: true }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(authError(j.error?.message));
+    save({ idToken: j.idToken, refreshToken: j.refreshToken, exp: Date.now() + Number(j.expiresIn) * 1000 });
+    $('password').value = '';
+    await start();
+  } catch (err) { $('loginErr').textContent = err.message; save(null); }
+  finally { $('signinBtn').disabled = false; }
+};
+$('forgot').onclick = async () => {
+  const email = $('email').value.trim();
+  if (!email) return ($('loginErr').textContent = 'Type your work email first.');
+  await fetch(`${IDT}sendOobCode?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requestType: 'PASSWORD_RESET', email }) }).catch(() => {});
+  $('loginErr').innerHTML = '<span class="note-ok">If that email has recruiter access, a reset link is on its way.</span>';
+};
+$('signout').onclick = () => { save(null); location.reload(); };
+
+// ------------------------------------------------------------------ app
+let view = 'search', page = 1, lastTerms = [], current = []; // current: candidates on screen
+async function start() {
+  try {
+    const me = await api('/me');
+    $('whoName').textContent = me.name; $('whoCompany').textContent = me.company;
+    $('avatar').textContent = (me.name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+    showMe(me);
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden'); document.body.classList.add('ws');
+    searchEmpty();
+    loadSearchOptions();
+  } catch (err) {
+    save(null);
+    $('login').classList.remove('hidden'); $('app').classList.add('hidden');
+    if (err.status !== 401) $('loginErr').textContent = err.message;
+  }
+}
+const showMe = (me) => {
+  $('shortCount').textContent = me.shortlisted;
+  if (me.tokens != null) $('tokenBal').textContent = me.tokens;
+};
+
+// ------------------------------------------------------------- saved
+const TEXT_F = ['q', 'skills', 'location', 'minYears', 'education', 'active', 'province', 'maxYears', 'title', 'cert', 'field', 'heading', 'language'];
+const BOOL_F = ['licence', 'hideShortlisted', 'hideViewed'];
+const PARAMS = [...TEXT_F, 'sort', 'momentum', ...BOOL_F];
+const momentumOn = () => [...document.querySelectorAll('#momentum .on')].map((b) => b.dataset.mom).join(',');
+function getParams() {
+  const p = Object.fromEntries(TEXT_F.map((k) => [k, String($(k).value || '').trim()]));
+  BOOL_F.forEach((k) => (p[k] = $(k).checked ? '1' : ''));
+  p.momentum = momentumOn(); p.sort = $('sort').value;
+  return p;
+}
+function setParams(p = {}) {
+  TEXT_F.forEach((k) => ($(k).value = p[k] || ''));
+  BOOL_F.forEach((k) => ($(k).checked = p[k] === '1'));
+  const mom = String(p.momentum || '').split(',');
+  document.querySelectorAll('#momentum [data-mom]').forEach((b) => b.classList.toggle('on', mom.includes(b.dataset.mom)));
+  $('sort').value = p.sort || 'relevance';
+  moreCount();
+}
+// active filters: a count in the sidebar + removable chips above the results
+const CHIP_LABEL = { q: 'Keywords', skills: 'Skills', location: 'Area', minYears: 'Min yrs', maxYears: 'Max yrs', education: 'Education', active: 'Active', province: 'Province', title: 'Title', cert: 'Cert', field: 'Studied', heading: 'Heading', language: 'Language' };
+const EDU_TXT = { matric: 'Matric+', diploma: 'Diploma+', degree: 'Degree+', postgrad: 'Postgraduate' };
+function moreCount() {
+  const p = getParams();
+  const chips = [];
+  for (const k of TEXT_F) if (p[k]) chips.push([k, `${CHIP_LABEL[k]}: ${k === 'education' ? EDU_TXT[p[k]] : k === 'active' ? `last ${p[k]} days` : p[k]}`]);
+  String(p.momentum || '').split(',').filter(Boolean).forEach((m) => chips.push([`mom:${m}`, MOM_LABEL[m]]));
+  if (p.licence) chips.push(['licence', "Driver's licence"]);
+  if (p.hideShortlisted) chips.push(['hideShortlisted', 'Hiding shortlisted']);
+  if (p.hideViewed) chips.push(['hideViewed', 'Hiding opened']);
+  $('filterCount').textContent = chips.filter(([k]) => k !== 'q').length;
+  $('activeChips').innerHTML = chips.map(([k, t]) => `<span class="achip">${esc(t)}<button type="button" data-unset="${esc(k)}" aria-label="Remove ${esc(t)}">×</button></span>`).join('');
+  $('activeChips').querySelectorAll('[data-unset]').forEach((b) => (b.onclick = () => {
+    const k = b.dataset.unset;
+    if (k.startsWith('mom:')) document.querySelector(`#momentum [data-mom="${k.slice(4)}"]`)?.classList.remove('on');
+    else if (BOOL_F.includes(k)) $(k).checked = false;
+    else $(k).value = '';
+    search(1);
+  }));
+}
+// sidebar: dropdowns, ticks and chips apply at once; typed filters on Enter or when you leave the box
+document.querySelectorAll('#momentum [data-mom]').forEach((b) => (b.onclick = () => { b.classList.toggle('on'); search(1); }));
+['province', 'heading', 'language', 'education', 'active', ...BOOL_F].forEach((id) => $(id).addEventListener('change', () => search(1)));
+['skills', 'title', 'cert', 'location', 'field', 'minYears', 'maxYears'].forEach((id) => {
+  $(id).addEventListener('change', () => search(1));
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(1); } });
+});
+let optionsLoaded = false;
+async function loadSearchOptions() {
+  if (optionsLoaded) return;
+  try {
+    const o = await api('/search-options');
+    const fill = (id, list) => ($(id).innerHTML += list.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join(''));
+    fill('province', o.provinces); fill('heading', o.headings); fill('language', o.languages);
+    optionsLoaded = true;
+  } catch { /* the panel still works with typed filters */ }
+}
+const MOM_LABEL = { learning: 'Learning now', switch: 'Career switcher', applying: 'Applying', cert: 'Certified', ready: 'Job-ready' };
+const describe = (p) => [p.q && `"${p.q}"`, p.skills && `must have ${p.skills}`, p.location && `in ${p.location}`, p.province, (p.minYears || p.maxYears) && `${p.minYears || 0}–${p.maxYears || 'any'} yrs`, p.title && `title: ${p.title}`, p.cert && `cert: ${p.cert}`, p.field && `studied ${p.field}`, p.heading && `→ ${p.heading}`, p.language && `speaks ${p.language}`, p.education && `${p.education}+`, p.active && `active ${p.active} days`, p.momentum && String(p.momentum).split(',').filter(Boolean).map((k) => MOM_LABEL[k]).join(', '), p.licence === '1' && "driver's licence", p.sort && p.sort !== 'relevance' && `sorted by ${p.sort}`].filter(Boolean).join(' · ');
+$('saveSearch').onclick = async () => {
+  const params = getParams();
+  if (!hasCriteria()) return toast('Type a search or choose a filter first, then save it.');
+  const name = prompt('Name this search', params.q || params.skills || 'My search');
+  if (name === null) return;
+  try { await api('/saved', { method: 'POST', body: JSON.stringify({ name, params }) }); toast(`Saved <b>${esc(name || 'search')}</b>. Find it under your initials, top right.`); }
+  catch (err) { toast(esc(err.message)); }
+};
+$('avatar').onclick = () => openSaved();
+async function openSaved() {
+  try {
+    const [{ searches }, { matches }] = await Promise.all([api('/saved'), api('/match')]);
+    $('mcard').innerHTML = `
+      <div class="mtop"><div class="k">Your saved searches</div><h3>Pick up where you left off</h3><p class="job">Reopening anything here is free. No new AI, no tokens.</p></div>
+      <div class="mbody">
+        <label>Job matches &amp; deep checks</label>
+        <div class="savedlist">${matches.length ? matches.map((m) => `<div class="sv"><div class="t"><b>${esc(m.name || m.title)}</b><span>${esc(m.owner?.mine === false ? m.owner.name + ' · ' : '')}${esc(fmtDate(m.createdAt))} · best ${m.checked} of ${m.of}${m.deep ? ` · ${m.deep} deep-checked` : ''} · ${m.strong} strong · ${m.potential || 0} potential</span></div><span class="free">Free</span><button class="btn small ghost" data-om="${esc(m.id)}">Open</button></div>`).join('') : '<p class="meta">None yet. Drop a job on <b>Match a job</b>.</p>'}</div>
+        <label style="margin-top:14px">CV searches</label>
+        <div class="savedlist">${searches.length ? searches.map((x) => `<div class="sv"><div class="t"><b>${esc(x.name)}</b><span>${x.mine === false ? esc(x.ownerName) + ' · ' : ''}${esc(describe(x.params))}</span></div><span class="free">Free</span><button class="btn small ghost" data-rs="${esc(x.id)}">Run</button>${x.mine === false ? '' : `<button class="x" data-del="${esc(x.id)}" title="Delete">✕</button>`}</div>`).join('') : '<p class="meta">None yet. Set up a search on <b>Search CVs</b> and press ☆ Save search.</p>'}</div>
+        <div class="mbtns" style="margin-top:14px"><button class="btn ghost" id="mClose">Close</button></div>
+      </div>`;
+    $('modal').classList.remove('hidden');
+    $('mClose').onclick = closeModal;
+    $('mcard').querySelectorAll('[data-om]').forEach((b) => (b.onclick = () => { closeModal(); setView('match'); openMatch(b.dataset.om); }));
+    $('mcard').querySelectorAll('[data-rs]').forEach((b) => (b.onclick = () => {
+      const x = searches.find((s) => s.id === b.dataset.rs);
+      closeModal(); setView('search');
+      setParams(x.params);
+      search(1);
+    }));
+    $('mcard').querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { try { await api(`/saved/${encodeURIComponent(b.dataset.del)}`, { method: 'DELETE' }); openSaved(); } catch (err) { toast(esc(err.message)); } }));
+  } catch (err) { handle(err); }
+}
+
+// ------------------------------------------------------------- tokens
+let pendingConfirm = null; // an open "run this search?" question: closing the sheet any way = Cancel
+const closeModal = () => {
+  $('modal').classList.add('hidden'); $('mcard').innerHTML = '';
+  if (pendingConfirm) { const d = pendingConfirm; pendingConfirm = null; d(false); }
+};
+$('modal').onclick = (e) => { if (e.target === $('modal')) closeModal(); };
+function toast(html, ms = 5000) {
+  const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = html; document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+$('tokenPill').onclick = () => openWallet();
+const LEDGER_LABEL = { purchase: 'Tokens added', hold: 'Reserved', release: 'Returned', adjust: 'Adjustment' };
+async function openWallet() {
+  try {
+    const w = await api('/wallet');
+    $('tokenBal').textContent = w.balance;
+    $('mcard').innerHTML = `
+      <div class="mtop"><div class="k">Your tokens</div>
+        <div class="price"><b>${w.balance}</b><span>tokens</span></div><small style="color:rgba(255,255,255,.5)">1 token = R${w.tokenZar} · used for AI deep searches</small></div>
+      <div class="mbody">
+        <label>Top up</label>
+        <div class="packs">${w.packs.map((p, i) => `<div class="pack" data-pack="${p.tokens}">${i === 1 ? '<em>Popular</em>' : '<em>&nbsp;</em>'}<b>${p.tokens}</b><span>${esc(p.label)} · R${p.zar.toLocaleString('en-ZA')}</span></div>`).join('')}</div>
+        <p class="fine" style="margin-top:0">${w.dev ? 'Test mode: tokens are added instantly.' : 'Choose a pack and we\'ll send you an invoice. Your tokens are added as soon as it\'s paid.'}</p>
+        <label>Recent activity</label>
+        <div>${w.ledger.length ? w.ledger.slice(0, 8).map((l) => `<div class="ledger-row"><span>${esc(LEDGER_LABEL[l.type] || l.type)}<div class="meta" style="font-size:11.5px">${esc(l.note)} · ${esc(fmtDate(l.at))}</div></span><b style="color:${l.tokens > 0 ? 'var(--ok)' : 'var(--ink)'}">${l.tokens > 0 ? '+' : ''}${l.tokens}</b></div>`).join('') : '<p class="meta">No activity yet.</p>'}</div>
+        <div class="mbtns" style="margin-top:16px"><button class="btn ghost" id="mClose">Close</button></div>
+      </div>`;
+    $('modal').classList.remove('hidden');
+    $('mClose').onclick = closeModal;
+    $('mcard').querySelectorAll('[data-pack]').forEach((p) => (p.onclick = async () => {
+      try {
+        const r = await api('/wallet/request', { method: 'POST', body: JSON.stringify({ tokens: Number(p.dataset.pack) }) });
+        if (r.added) { toast(`<b>+${r.added} tokens</b> added`); openWallet(); refreshMe(); }
+        else { closeModal(); toast(`Request sent for <b>${r.requested} tokens</b>. We'll email your invoice.`); }
+      } catch (err) { alert(err.message); }
+    }));
+  } catch (err) { handle(err); }
+}
+
+/**
+ * "This will use up to X tokens - do you agree?" Resolves true on yes.
+ * q.kind: 'shortlist' (the cheap funnel over everyone) | 'deep' (Opus on the people picked)
+ */
+function confirmSearch(q, title) {
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const copy = q.kind === 'deep'
+    ? { k: 'Deep check', h: `Deep-check ${plural(q.candidates, 'person')}?`, sub: `Claude Opus checks every requirement against their CV, with quotes as evidence, closing-the-gap courses and a phone-interview guide` }
+    : { k: 'Find candidates', h: 'Find the best people for this job?', sub: `Claude reads the job, searches all ${q.pool.toLocaleString('en-ZA')} people sharing their CV, and ranks the best ${q.candidates} with reasons` };
+  return new Promise((done) => {
+    $('mcard').innerHTML = `
+      <div class="mtop"><div class="k">${copy.k}</div><h3>${esc(copy.h)}</h3><p class="job">${esc(String(title || '').slice(0, 90))}</p>
+        <div class="price"><b>${q.tokens}</b><span>token${q.tokens === 1 ? '' : 's'} max</span></div><small style="color:rgba(255,255,255,.55)">≈ R${q.zar.toLocaleString('en-ZA')} · ${esc(copy.sub)}</small></div>
+      <div class="mbody">
+        ${q.enough ? '' : `<div class="short">You need <b>${q.tokens - q.balance}</b> more token${q.tokens - q.balance === 1 ? '' : 's'} to run this search.</div>`}
+        <div class="ledger-row"><span>Your balance</span><b>${q.balance} tokens</b></div>
+        <div class="ledger-row"><span>Reserved for this search</span><b>−${q.tokens}</b></div>
+        <div class="ledger-row"><span>Balance after, at most</span><b>${q.enough ? q.balance - q.tokens : '—'}</b></div>
+        <p class="fine">You only pay for what is actually used, never more than ${q.tokens} token${q.tokens === 1 ? '' : 's'}. Whatever isn't used goes straight back to your balance, and anything that fails is free.</p>
+        <div class="mbtns"><button class="btn ghost" id="mNo">Cancel</button>${q.enough ? `<button class="btn gold" id="mYes">Yes, run it · ${q.tokens} token${q.tokens === 1 ? '' : 's'}</button>` : '<button class="btn gold" id="mBuy">Buy tokens</button>'}</div>
+      </div>`;
+    $('modal').classList.remove('hidden');
+    pendingConfirm = done;
+    const finish = (v) => { pendingConfirm = null; closeModal(); done(v); };
+    $('mNo').onclick = () => finish(false);
+    if ($('mYes')) { $('mYes').onclick = () => finish(true); $('mYes').focus(); }
+    if ($('mBuy')) $('mBuy').onclick = () => { finish(false); openWallet(); };
+  });
+}
+const refreshMe = () => api('/me').then(showMe).catch(() => {});
+function handle(err) {
+  if (err.status === 401 || err.status === 403) { save(null); location.reload(); return; }
+  $('searchErr').textContent = err.message;
+}
+
+$('tabSearch').onclick = () => setView('search');
+$('tabShort').onclick = () => setView('short');
+$('tabMatch').onclick = () => setView('match');
+$('tabJobs').onclick = () => setView('jobs');
+function setView(v) {
+  view = v;
+  $('tabSearch').classList.toggle('on', v === 'search'); $('tabShort').classList.toggle('on', v === 'short'); $('tabMatch').classList.toggle('on', v === 'match'); $('tabJobs').classList.toggle('on', v === 'jobs');
+  $('jobsView').classList.toggle('hidden', v !== 'jobs');
+  $('searchForm').classList.toggle('hidden', v !== 'search');
+  $('matchView').classList.toggle('hidden', v !== 'match');
+  $('slayout').classList.toggle('hidden', v === 'match' || v === 'jobs');
+  $('slayout').classList.toggle('nofilters', v === 'short'); // the shortlist uses the full width
+  $('sfilters').classList.toggle('hidden', v !== 'search');
+  document.querySelector('#toolbar .tright').classList.toggle('hidden', v !== 'search');
+  $('activeChips').classList.toggle('hidden', v !== 'search');
+  $('searchErr').textContent = '';
+  if (v === 'search') (hasCriteria() ? search(page) : searchEmpty());
+  else if (v === 'short') shortlist();
+  else if (v === 'jobs') loadJobs();
+  else loadRecent();
+}
+
+// ------------------------------------------------------- AI job match
+let match = null; // { match, rows: [{ id, name, person, result, error }] }
+// categories (kinder to career-switchers); old saved searches map onto them
+const VERDICT = { strong: 'Strong match', potential: 'Potential match', development: 'Development candidate', not_suitable: 'Not currently suitable' };
+const LEGACY_V = { good: 'potential', possible: 'potential', stretch: 'development', not_a_fit: 'not_suitable' };
+const vkey = (v) => (VERDICT[v] ? v : LEGACY_V[v] || 'development');
+const isGood = (x) => ['strong', 'potential'].includes(vkey(x.result?.verdict || x.quick?.verdict));
+const RQ_ICON = { met: '✓', partial: '◐', learning: '📘', missing: '○' };
+// "missing" only means the CV doesn't show it - the person may still have it
+const RQ_LABEL = { met: 'Shown in CV', partial: 'Partly shown', learning: 'Learning now', missing: 'Not shown in CV' };
+const reqChip = (q) => `<span class="rq ${esc(q.status)}${q.importance === 'nice' ? ' nice' : ''}${q.verified === false ? ' unv' : ''}" title="${esc(`${RQ_LABEL[q.status] || q.status}${q.importance === 'nice' ? ' · nice-to-have' : ' · must-have'}${q.evidence ? ` - "${q.evidence}"` : ''}${q.verified === false ? ' (quote not found in CV - check it)' : ''}${q.status === 'missing' ? ' - they may still have it: ask in the interview' : ''}${q.note ? `\n${q.note}` : ''}`)}">${RQ_ICON[q.status] || ''} ${esc(q.requirement)}</span>`;
+/** "Why this score": the transparent breakdown */
+function whyScore(sc) {
+  if (!sc?.breakdown) return '';
+  const rows = sc.breakdown.filter((b) => b.weight > 0);
+  return `<details class="why"><summary>Why this score</summary>
+    <table><thead><tr><th>Part</th><th>Weight</th><th>Result</th><th>Points</th></tr></thead><tbody>
+    ${rows.map((b) => `<tr><td>${esc(b.label)}<div class="meta">${esc(b.detail)}</div></td><td>${b.weight}%</td><td>${b.credit == null ? '-' : b.credit + '%'}</td><td><b>${b.points}</b></td></tr>`).join('')}
+    <tr class="tot"><td colspan="3">Score <span class="meta">(${esc(VERDICT[vkey(sc.verdict)])})</span></td><td><b>${sc.score}</b></td></tr></tbody></table>
+    <p class="meta" style="margin:6px 0 0">The AI only judges the evidence for each requirement. The score is this arithmetic: shown = full credit, partly shown = half, learning now = a quarter, not shown in CV = none. Weights are a guide, not a universal formula.</p></details>`;
+}
+const ringColor = (s) => (s >= 85 ? '#0F8A4F' : s >= 70 ? '#005BEB' : s >= 50 ? '#D4A017' : s >= 30 ? '#E07B39' : '#B8C0CF');
+
+// ---- job folders: every job search is saved automatically (side panel) ----
+let activeMid = null;
+let folders = [];
+const BRIEFCASE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/><path d="M3 13h18"/></svg>';
+const dayGroup = (ms) => {
+  const d = new Date(ms), now = new Date(); const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 864e5);
+  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? 'This week' : days < 31 ? 'This month' : 'Earlier';
+};
+const timeOf = (ms) => new Date(ms).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
+async function loadRecent() {
+  try {
+    const r = await api('/match'); folders = r.matches; role = r.role || 'member';
+    if (r.engine) $('engineStatus').innerHTML = `<i></i>Engine online · <b>${r.engine.indexed.toLocaleString('en-ZA')}</b> candidates indexed${r.engine.avgSeconds ? ` · ~${r.engine.avgSeconds}s per shortlist` : ''} · ~R1 a search`;
+    renderFolders();
+  } catch (err) { handle(err); }
+}
+let scope = 'mine', role = 'member';
+const initials = (n) => String(n || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+$('fScope').querySelectorAll('[data-scope]').forEach((b) => (b.onclick = () => {
+  scope = b.dataset.scope; $('fScope').querySelectorAll('[data-scope]').forEach((x) => x.classList.toggle('on', x === b));
+  $('fOwner').classList.toggle('hidden', scope !== 'team'); renderFolders();
+}));
+$('fOwner').onchange = renderFolders;
+function renderFolders() {
+  const f = ($('folderFilter').value || '').trim().toLowerCase();
+  const manager = role === 'manager';
+  $('fScope').classList.toggle('hidden', !manager);
+  if (manager) {
+    const owners = [...new Map(folders.filter((m) => !m.owner?.mine).map((m) => [m.owner.uid, m.owner.name])).entries()];
+    const cur = $('fOwner').value;
+    $('fOwner').innerHTML = '<option value="">Everyone</option><option value="__me">You</option>' + owners.map(([uid, n]) => `<option value="${esc(uid)}">${esc(n)}</option>`).join('');
+    $('fOwner').value = cur; $('fOwner').classList.toggle('hidden', scope !== 'team');
+  }
+  const own = $('fOwner').value;
+  const scoped = folders.filter((m) => (!manager || scope === 'team' ? true : m.owner?.mine) && (!own || (own === '__me' ? m.owner?.mine : m.owner?.uid === own)));
+  const list = scoped.filter((m) => !f || [m.name, m.title, m.employer, m.owner?.name].some((v) => String(v || '').toLowerCase().includes(f)));
+  $('folderCount').textContent = scoped.length;
+  if (!folders.length) return ($('folderList').innerHTML = '<div class="fempty">No job searches yet.<br>Drop a job advert to start. Every search is saved here automatically.</div>');
+  if (!list.length) return ($('folderList').innerHTML = '<div class="fempty">No searches match that filter.</div>');
+  let last = '';
+  $('folderList').innerHTML = list.map((m) => {
+    const g = dayGroup(m.createdAt); const head = g !== last ? `<div class="fgroup">${g}</div>` : ''; last = g;
+    const sub = [g === 'Today' || g === 'Yesterday' ? timeOf(m.createdAt) : fmtDate(m.createdAt), m.name && m.name !== m.title ? m.title : m.employer && !/confidential/i.test(m.employer) ? m.employer : ''].filter(Boolean).join(' · ');
+    return `${head}<button class="folder${m.id === activeMid ? ' on' : ''}" data-mid="${esc(m.id)}" role="listitem" title="${esc(m.name || m.title)}">
+      <span class="fico">${BRIEFCASE}</span>
+      <span><span class="ftitle">${esc(m.name || m.title)}</span><span class="fmeta" style="display:block">${esc(sub)}</span>
+        <span class="fstats"><span>${m.checked} ranked</span>${m.deep ? `<span class="d">${m.deep} deep-checked</span>` : ''}${m.strong ? `<span class="g">${m.strong} strong</span>` : ''}<span class="t">${m.tokens || 0} token${m.tokens === 1 ? '' : 's'}</span></span>
+        ${m.owner?.mine ? '' : `<span class="fowner"><i>${esc(initials(m.owner?.name))}</i>${esc(m.owner?.name || 'A teammate')}</span>`}</span>
+    </button>`;
+  }).join('');
+  $('folderList').querySelectorAll('[data-mid]').forEach((b) => (b.onclick = () => openMatch(b.dataset.mid)));
+}
+$('folderFilter').oninput = renderFolders;
+const showHero = (on) => {
+  $('heroWrap').classList.toggle('hidden', !on);
+  $('insights').classList.toggle('hidden', on);
+  document.querySelector('.mlayout').classList.toggle('withbrief', !on);
+  if (on) setPipe(-1);
+};
+$('newSearch').onclick = () => { activeMid = null; match = null; picked.clear(); $('matchOut').innerHTML = ''; showHero(true); loadRecent(); scrollTo({ top: 0, behavior: 'smooth' }); };
+
+// ---- drag and drop: the signature moment ----
+const STEP_LABELS = (pool) => ['Reading the advert', `Searching ${pool ? pool.toLocaleString('en-ZA') : 'all'} people`, 'Ranking the best'];
+// the pipeline in the hero lights up stage by stage; the activity log narrates what the AI is doing
+function setPipe(n) {
+  document.querySelectorAll('#pipeline .pnode').forEach((el) => {
+    const k = +el.dataset.node;
+    el.classList.toggle('done', k < n); el.classList.toggle('now', k === n);
+  });
+  $('pipeline').classList.toggle('running', n >= 0 && n < 4);
+}
+let logLines = [];
+function aiLog(line, reset) {
+  if (reset) logLines = [];
+  if (line) logLines.push(line);
+  $('matchOut').innerHTML = `<div class="ailog"><div class="ailog-h"><span class="ai-chip sm">✦ AI activity</span><span class="meta">live</span></div>
+    ${logLines.map((l, i) => `<div class="ll${i === logLines.length - 1 ? ' cur' : ''}"><span class="lt">${String(i + 1).padStart(2, '0')}</span>${l}${i === logLines.length - 1 ? '<span class="caret"></span>' : ' <span class="ok">✓</span>'}</div>`).join('')}</div>`;
+}
+const steps = (n, pool) => `<div class="steps">${STEP_LABELS(pool).map((t, i) => `<div class="${i < n ? 'done' : i === n ? 'now' : ''}"><span class="dot">${i < n ? '✓' : i + 1}</span>${esc(t)}</div>`).join('')}</div>`;
+const tokWord = (n) => `${n} token${n === 1 ? '' : 's'}`;
+const settledToast = (s) => s && toast(`Used <b>${tokWord(s.used)}</b>${s.returned ? ` · ${s.returned} returned to your balance` : ''}`, 7000);
+let busy = false;
+async function startMatch(jobText, fromFile) {
+  if (busy) return;
+  busy = true; $('matchErr').textContent = ''; $('matchBtn').disabled = true;
+  const title = (jobText.split('\n').find((l) => l.trim()) || 'This job').trim();
+  const timers = [];
+  try {
+    // 1. price it, 2. ask, 3. run - nothing is spent before they say yes
+    const q = await api('/match/quote', { method: 'POST', body: JSON.stringify({ job: jobText }) });
+    $('tokenBal').textContent = q.balance;
+    if (!(await confirmSearch(q, title))) { $('matchOut').innerHTML = ''; return; }
+    $('tokenBal').textContent = q.balance - q.tokens;
+    match = null;
+    // one request does the whole shortlist; walk the steps so the wait reads as progress
+    const show = (n, msg) => { if (busy && !match) { setPipe(n); aiLog(msg); } };
+    logLines = [];
+    show(0, fromFile ? `Claude is reading “${esc(fromFile)}”…` : 'Claude is reading the advert…');
+    $('matchOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    timers.push(setTimeout(() => show(0, 'Extracting must-haves, nice-to-haves and ATS keywords…'), 1800));
+    timers.push(setTimeout(() => show(1, `Matching the job by meaning against ${q.pool.toLocaleString('en-ZA')} candidate fingerprints…`), 4500));
+    timers.push(setTimeout(() => show(1, 'Checking which must-haves each profile visibly covers…'), 6000));
+    timers.push(setTimeout(() => show(2, `Claude is judging every requirement for the best ${q.candidates}…`), 7500));
+    timers.push(setTimeout(() => show(2, 'Calculating transparent scores and writing the reasons…'), 11000));
+    const r = await api('/match', { method: 'POST', body: JSON.stringify({ job: jobText, quoteId: q.quoteId }) });
+    setPipe(4);
+    match = { match: { ...r.match, job: jobText }, rows: r.candidates.map((c) => ({ ...c })) };
+    activeMid = r.match.id; showHero(false);
+    $('tokenBal').textContent = r.balance;
+    settledToast(r.match.settlement);
+    drawMatch();
+    loadRecent();
+  } catch (err) {
+    if (err.status === 401 || err.status === 403) return handle(err);
+    $('matchErr').textContent = err.message; $('matchOut').innerHTML = '';
+    refreshMe(); // a failed start returns the reserved tokens
+  } finally { timers.forEach(clearTimeout); busy = false; $('matchBtn').disabled = false; if (!match) setPipe(-1); }
+}
+$('matchForm').onsubmit = (e) => { e.preventDefault(); startMatch($('jobText').value); };
+$('pasteToggle').onclick = (e) => { e.stopPropagation(); $('pasteBox').classList.toggle('hidden'); if (!$('pasteBox').classList.contains('hidden')) $('jobText').focus(); };
+$('pickFile').onclick = (e) => { e.stopPropagation(); $('fileIn').click(); };
+$('drop').onclick = (e) => { if (e.target === $('drop') || e.target.closest('.ico,h2,p,.types')) $('fileIn').click(); };
+$('drop').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('fileIn').click(); } };
+$('fileIn').onchange = () => { const f = $('fileIn').files[0]; $('fileIn').value = ''; if (f) takeFile(f); };
+
+/** A dropped/chosen file -> text (server reads PDF/Word/photo) -> match. */
+async function takeFile(f) {
+  if (f.size > 8 * 1024 * 1024) return ($('matchErr').textContent = 'That file is over 8 MB. Drop a smaller file, or paste the advert text.');
+  $('matchErr').textContent = '';
+  if (/^text\/plain$/.test(f.type) || /\.txt$/i.test(f.name)) return startMatch(await f.text(), f.name);
+  setPipe(0); aiLog(`Opening “${esc(f.name)}” and reading its text…`, true);
+  try {
+    const data = await new Promise((ok, bad) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1] || ''); rd.onerror = bad; rd.readAsDataURL(f); });
+    const { text } = await api('/match/read', { method: 'POST', body: JSON.stringify({ name: f.name, type: f.type, data }) });
+    $('jobText').value = text;
+    startMatch(text, f.name);
+  } catch (err) { if (err.status === 401 || err.status === 403) return handle(err); $('matchErr').textContent = err.message; $('matchOut').innerHTML = ''; }
+}
+
+// the whole window is a drop target while on (or heading to) Match a job
+let dragDepth = 0;
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].some((t) => t === 'Files' || t === 'text/plain');
+window.addEventListener('dragenter', (e) => { if (!hasFiles(e) || $('app').classList.contains('hidden')) return; e.preventDefault(); dragDepth++; $('dropveil').classList.add('on'); $('drop').classList.add('over'); });
+window.addEventListener('dragover', (e) => { if (!hasFiles(e) || $('app').classList.contains('hidden')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('dropveil').classList.remove('on'); $('drop').classList.remove('over'); } });
+window.addEventListener('drop', async (e) => {
+  if ($('app').classList.contains('hidden')) return;
+  e.preventDefault(); dragDepth = 0; $('dropveil').classList.remove('on'); $('drop').classList.remove('over');
+  if (view !== 'match') setView('match');
+  const f = e.dataTransfer.files?.[0];
+  if (f) return takeFile(f);
+  const t = e.dataTransfer.getData('text/plain');
+  if (t && t.trim().length > 40) { $('jobText').value = t; $('pasteBox').classList.remove('hidden'); startMatch(t, 'dropped text'); }
+});
+
+async function openMatch(mid) {
+  activeMid = mid; picked.clear(); showHero(false); loadRecent();
+  $('matchOut').innerHTML = '<div class="skel">Opening…</div>';
+  try {
+    const r = await api(`/match/${encodeURIComponent(mid)}`);
+    // older searches (before the shortlist funnel) only have deep results
+    match = { match: r.match, rows: r.candidates.filter((c) => c.quick || c.result).map((c) => ({ ...c })) };
+    drawMatch();
+  } catch (err) { handle(err); }
+}
+
+// ---- deep check: priced, agreed, then Opus checks the people picked (3 at a time, live) ----
+const picked = new Set();
+async function deepCheck(ids) {
+  if (busy || !ids.length) return;
+  busy = true;
+  const mid = match.match.id;
+  try {
+    const q = await api(`/match/${encodeURIComponent(mid)}/deep/quote`, { method: 'POST', body: JSON.stringify({ ids }) });
+    $('tokenBal').textContent = q.balance;
+    const names = match.rows.filter((x) => q.ids.includes(x.id)).map((x) => x.name);
+    if (!(await confirmSearch(q, `${match.match.requirements.title}: ${names.join(', ')}`))) return;
+    const d = await api(`/match/${encodeURIComponent(mid)}/deep`, { method: 'POST', body: JSON.stringify({ quoteId: q.quoteId }) });
+    $('tokenBal').textContent = q.balance - q.tokens;
+    const todo = match.rows.filter((x) => d.ids.includes(x.id) && !x.result);
+    todo.forEach((x) => { x.deepBusy = true; x.deepErr = ''; picked.delete(x.id); });
+    drawMatch();
+    let next = 0;
+    const worker = async () => {
+      while (next < todo.length && match.match.id === mid) {
+        const row = todo[next++];
+        try {
+          const r = await api(`/match/${encodeURIComponent(mid)}/assess/${encodeURIComponent(row.id)}`, { method: 'POST', body: JSON.stringify({ deepId: d.deepId }) });
+          row.person = r.candidate; row.result = r.result; row.screen = r.screen || null; row.open = true;
+        } catch (err) { if (err.status === 401 || err.status === 403) return handle(err); row.deepErr = err.message; }
+        row.deepBusy = false;
+        if (match.match.id === mid) drawMatch();
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    const s = await api(`/match/${encodeURIComponent(mid)}/settle`, { method: 'POST', body: JSON.stringify({ deepId: d.deepId }) });
+    $('tokenBal').textContent = s.balance;
+    settledToast(s.settlement);
+  } catch (err) {
+    if (err.status === 401 || err.status === 403) return handle(err);
+    toast(esc(err.message)); refreshMe();
+  } finally { busy = false; if (match?.match.id === mid) drawMatch(); }
+}
+
+let redrawLater = false;
+const scoreOf = (x) => x.result?.score ?? x.quick?.score ?? 0;
+function drawMatch() {
+  // don't redraw under someone typing interview notes - catch up when they leave the box
+  const typing = document.activeElement?.matches?.('[data-note]');
+  if (typing) {
+    if (!redrawLater) { redrawLater = true; document.activeElement.addEventListener('blur', () => { redrawLater = false; setTimeout(drawMatch, 0); }, { once: true }); }
+    return;
+  }
+  const { match: m, rows } = match;
+  const r = m.requirements;
+  const ranked = [...rows].sort((a, b) => scoreOf(b) - scoreOf(a));
+  const roleT = m.name || r.title;
+  const good = rows.filter((x) => isGood(x) && !(x.person?.shortlistedFor || []).includes(roleT));
+  const deepDone = rows.filter((x) => x.result).length;
+  const sel = [...picked].filter((id) => rows.some((x) => x.id === id && !x.result));
+  const top3 = ranked.filter((x) => !x.result).slice(0, 3).map((x) => x.id);
+  const secs = m.timing ? Math.round(m.timing.totalMs / 1000) : null;
+  $('insights').innerHTML = `<div class="brief-h"><span>Job brief</span><span class="meta">what the AI read</span></div>
+    <div class="jobcard brief">
+      ${m.readOnly ? `<div class="readonly">You're viewing <b>${esc(m.owner?.name)}</b>'s search, read-only. Only they can run deep checks, rename it or change their notes.</div>` : ''}
+      <div class="savebar"><span class="savedname"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>${esc(m.name || r.title)}</span>${m.readOnly ? '' : '<button class="link" id="nameMatch">✎ Rename</button>'}<span class="ownerbar"><span class="fowner${m.owner?.mine === false ? '' : ' me'}"><i>${esc(m.owner?.mine === false ? initials(m.owner.name) : 'ME')}</i>Run by ${esc(m.owner?.mine === false ? m.owner.name : 'you')}</span></span><span class="meta">Auto-saved · free to reopen</span></div>
+      <h3>${esc(r.title)}${r.employer ? ` <span class="meta" style="font-weight:500">· ${esc(r.employer)}</span>` : ''}</h3>
+      <div class="meta">${[r.location, r.minYears != null ? `${r.minYears}+ yrs` : '', r.education].filter(Boolean).map(esc).join(' · ')}</div>
+      ${r.summary ? `<p style="margin:8px 0 0;font-size:14px">${esc(r.summary)}</p>` : ''}
+      <div class="lbl">Must-haves</div><div class="chips">${r.mustHave.map((x) => `<span class="chip must" title="${esc(x.detail)}">${esc(x.name)}</span>`).join('')}</div>
+      ${r.niceToHave.length ? `<div class="lbl">Nice to have</div><div class="chips">${r.niceToHave.map((x) => `<span class="chip" title="${esc(x.detail)}">${esc(x.name)}</span>`).join('')}</div>` : ''}
+      ${summaryBox(m, rows)}
+      ${m.job ? `<details class="spec"><summary>The job spec that ran</summary><pre>${esc(m.job)}</pre></details>` : ''}
+    </div>
+`;
+  $('matchOut').innerHTML = `
+    ${aiHead(m, rows, deepDone)}
+    <div class="deepbar${m.readOnly ? ' hidden' : ''}">
+      <div><b>Deep check</b> <span class="meta">Claude Opus checks every requirement against the CV, with quotes as evidence, and writes a phone-interview guide. Pick who's worth it.</span></div>
+      <div class="dbtns">
+        ${good.length ? `<button class="btn ghost small" id="slGood">★ Shortlist ${good.length} strong &amp; potential</button>` : ''}
+        ${top3.length ? `<button class="btn ghost small" id="deepTop">Deep check top ${top3.length}</button>` : ''}
+        <button class="btn gold small" id="deepSel" ${sel.length && !busy ? '' : 'disabled'}>Deep check selected${sel.length ? ` (${sel.length})` : ''}</button>
+      </div>
+    </div>
+    ${deepDone || rows.some((x) => x.quick?.requirements) ? `<div class="legend"><span>✓ shown in CV</span><span>◐ partly shown</span><span>📘 learning now</span><span>○ not shown in CV (they may still have it, so ask)</span><span><i>italic</i> = nice-to-have</span><span style="border:1px dashed #C9A227;padding:0 5px;border-radius:6px">dashed</span> = quote not found in CV · hover a requirement for the evidence</div>` : ''}
+    <div class="list">${ranked.map((x, i) => matchRow(x, i)).join('')}</div>`;
+  if ($('slGood')) $('slGood').onclick = async () => {
+    try { await api(`/match/${encodeURIComponent(m.id)}/shortlist`, { method: 'POST', body: JSON.stringify({ ids: good.map((x) => x.id) }) }); good.forEach((x) => { if (x.person) { x.person.shortlistedFor = [...(x.person.shortlistedFor || []), roleT]; x.person.shortlisted = true; } }); toast(`Shortlisted ${good.length} for <b>${esc(roleT)}</b>`); refreshMe(); drawMatch(); }
+    catch (err) { alert(err.message); }
+  };
+  if ($('deepTop')) $('deepTop').onclick = () => deepCheck(top3);
+  if ($('nameMatch')) $('nameMatch').onclick = async () => {
+    const name = prompt('Rename this search', m.name || r.title);
+    if (name === null) return;
+    try { const x = await api(`/match/${encodeURIComponent(m.id)}/name`, { method: 'PUT', body: JSON.stringify({ name }) }); m.name = x.name; toast(`Renamed to <b>${esc(x.name)}</b>`); drawMatch(); loadRecent(); }
+    catch (err) { toast(esc(err.message)); }
+  };
+  $('deepSel').onclick = () => deepCheck(sel);
+  $('matchOut').querySelectorAll('[data-pick]').forEach((c) => (c.onchange = () => { c.checked ? picked.add(c.dataset.pick) : picked.delete(c.dataset.pick); drawMatch(); }));
+  $('matchOut').querySelectorAll('[data-deep1]').forEach((b) => (b.onclick = () => deepCheck([b.dataset.deep1])));
+  $('matchOut').querySelectorAll('[data-mopen]').forEach((b) => (b.onclick = () => reveal(ranked[b.dataset.mopen].person, b)));
+  $('matchOut').querySelectorAll('[data-mstar]').forEach((b) => (b.onclick = async () => {
+    const p = ranked[b.dataset.mstar].person;
+    try { await shortlistToggle(p, { matchId: m.id, roleTitle: m.name || r.title }); drawMatch(); }
+    catch (err) { alert(err.message); }
+  }));
+  $('matchOut').querySelectorAll('[data-mmore]').forEach((b) => (b.onclick = () => { const x = ranked[b.dataset.mmore]; x.open = !x.open; drawMatch(); }));
+  wireScreens(ranked);
+}
+
+/** Header of an AI shortlist: who did what, and how long each stage really took. */
+function aiHead(m, rows, deepDone) {
+  const t = m.timing || {};
+  const sec = (ms) => (ms != null ? `${(ms / 1000).toFixed(ms < 1000 ? 1 : 0)}s` : '');
+  const stage = (label, val, sub, cls = '') => `<div class="tstage ${cls}"><b>${val}</b><span>${label}</span>${sub ? `<em>${sub}</em>` : ''}</div>`;
+  return `<div class="aihead">
+    <div class="aih-top"><div><span class="ai-chip">✦ AI shortlist</span><h2>${esc(m.name || m.requirements.title)}</h2>
+      <p class="meta">Read &amp; ranked by Claude Haiku · scores calculated transparently by Skills to Tech · deep checks by Claude Opus. The AI advises; you decide.</p></div>
+      <div class="aih-cost">${m.settlement ? `${tokWord(m.settlement.used)}` : ''}<span>${sec(t.totalMs) ? `ready in ${sec(t.totalMs)}` : ''}</span></div></div>
+    <div class="tline">
+      ${stage('advert read', '✓', sec(t.readMs))}<i></i>
+      ${stage('people searched', (m.pool || rows.length).toLocaleString('en-ZA'), sec(t.retrieveMs) && `by meaning in ${sec(t.retrieveMs)}`)}<i></i>
+      ${stage('ranked &amp; explained', rows.length, sec(t.rankMs))}<i></i>
+      ${stage('deep-checked', deepDone, 'Claude Opus', 'gold')}
+    </div></div>`;
+}
+
+/** Plain-English summary of a job search (no AI - built from the results). */
+function summaryBox(m, rows) {
+  if (!rows.length) return '';
+  const ranked = [...rows].sort((a, b) => scoreOf(b) - scoreOf(a));
+  const best = ranked[0];
+  const good = ranked.filter(isGood);
+  const deep = ranked.filter((x) => x.result);
+  const phoned = ranked.filter((x) => (x.screen?.answers || []).some((a) => a.rating));
+  const gapCount = {};
+  rows.forEach((x) => {
+    const g = x.result ? x.result.requirements.filter((q) => q.importance === 'must' && q.status === 'missing').map((q) => q.requirement) : x.quick?.gaps || [];
+    g.forEach((n) => { const k = n.toLowerCase().replace(/\s*\(.*\)/, '').trim(); gapCount[k] = (gapCount[k] || 0) + 1; });
+  });
+  const gaps = Object.entries(gapCount).sort((a, b) => b[1] - a[1]).slice(0, 3).filter(([, n]) => n > 1);
+  const nm = (x) => `${esc(x.name)} (${scoreOf(x)})`;
+  const items = [
+    `Searched <b>${(m.pool || rows.length).toLocaleString('en-ZA')}</b> people sharing their CV and ranked the best <b>${rows.length}</b>${m.createdAt ? ` on ${esc(fmtDate(m.createdAt))}` : ''}.`,
+    good.length ? `<b>${good.length}</b> strong or potential match${good.length === 1 ? '' : 'es'}: ${good.slice(0, 5).map(nm).join(', ')}.` : `No strong matches yet. The closest is <b>${nm(best)}</b>, ${esc((VERDICT[vkey(best.result?.verdict || best.quick?.verdict)] || '').toLowerCase())}.`,
+    deep.length ? `Deep-checked <b>${deep.length}</b>: ${deep.map(nm).join(', ')}.` : 'No deep checks yet. Pick the people worth a call below.',
+    gaps.length && `Most common gaps: ${gaps.map(([g, n]) => `${esc(g)} (${n} people)`).join(', ')}.`,
+    phoned.length && `Phone-screened <b>${phoned.length}</b>: ${phoned.map((x) => `${esc(x.name)} (${esc(tallyText(x.screen).replace('Phone screen: ', ''))})`).join(', ')}.`,
+  ].filter(Boolean);
+  return `<div class="summarybox"><h5>Summary</h5><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></div>`;
+}
+
+function matchRow(x, i) {
+  const a = x.result, qk = x.quick || {}, p = x.person || { name: x.name };
+  const score = scoreOf(x), verdict = a?.verdict || qk.verdict;
+  const head = `<div class="ring" style="background:conic-gradient(${ringColor(score)} ${score * 3.6}deg,#E8EDF6 0)"><span>${score}</span><em class="rank">#${i + 1}</em></div>`;
+  const who = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">${esc(p.name)}</b><span class="verdict v-${esc(vkey(verdict))}">${esc(VERDICT[vkey(verdict)])}</span>${a ? '<span class="deeptag">✦ Claude Opus deep check</span>' : ''}${badges(p.badges)}</div>
+      ${p.story ? `<div class="meta" style="margin-top:3px">${esc(p.story)}</div>` : ''}`;
+  const actions = `<div class="actions" style="min-width:160px">
+      <button class="btn small" data-mopen="${i}">View CV &amp; contact</button>
+      ${(() => { const on = (p.shortlistedFor || []).includes(match.match.name || match.match.requirements.title); return `<button class="star${on ? ' on' : ''}" data-mstar="${i}" title="${on ? 'Click to remove from this role' : 'Shortlist for this role'}">${on ? '★ Shortlisted' : '☆ Shortlist'}</button>`; })()}
+      ${a || match.match.readOnly ? '' : x.deepBusy ? '<button class="btn gold small" disabled>Checking…</button>' : `<button class="btn gold small" data-deep1="${x.id}" ${busy ? 'disabled' : ''}>✦ Deep check</button>`}
+    </div>`;
+  if (!a) {
+    // the quick (funnel) view: ranked from the fingerprint
+    return `<article class="mrow quickrow${i === 0 && score >= 70 ? ' top1' : ''}${picked.has(x.id) ? ' picked' : ''}">
+      ${head}
+      <div>
+        ${who}
+        <p class="why1"><span class="ai-tag">AI assessment</span>${esc(qk.headline || '')}</p>
+        <div class="reqs">${qk.requirements ? qk.requirements.map(reqChip).join('') : `${(qk.matched || []).map((s) => `<span class="rq met">✓ ${esc(s)}</span>`).join('')}${(qk.gaps || []).map((s) => `<span class="rq missing">○ ${esc(s)}</span>`).join('')}`}</div>
+        <div class="mstats"><span>Must-haves shown: <b>${qk.mustMet ?? '?'}/${qk.mustTotal ?? '?'}</b></span>${qk.reqTotal ? `<span>Requirements evidenced: <b>${qk.evidenced} of ${qk.reqTotal}</b></span>` : ''}${qk.experience ? `<span>Experience: <b>${esc(qk.experience)}</b></span>` : ''}${x.deepErr ? `<span style="color:#B42318">Deep check failed (free): ${esc(x.deepErr)}</span>` : ''}${x.deepBusy ? '<span class="busytag">⏳ Claude Opus is deep-checking…</span>' : ''}</div>
+        ${whyScore(qk)}
+        ${busy || x.deepBusy || match.match.readOnly ? '' : `<label class="pick"><input type="checkbox" data-pick="${x.id}" ${picked.has(x.id) ? 'checked' : ''}> Select for deep check</label>`}
+      </div>
+      ${actions}
+    </article>`;
+  }
+  return `<article class="mrow${i === 0 && score >= 70 ? ' top1' : ''}">
+    ${head}
+    <div>
+      ${who}
+      <p class="why1">${esc(a.headline)}</p>
+      <div class="reqs">${a.requirements.map(reqChip).join('')}</div>
+      <div class="mstats"><span>Must-haves shown: <b>${a.mustMet}/${a.mustTotal}</b></span><span title="Shown or partly shown in the CV, matched on meaning, not exact wording">Requirements evidenced: <b>${a.evidenced ?? a.requirements.filter((q) => q.status === 'met' || q.status === 'partial').length} of ${a.reqTotal ?? a.requirements.length}</b></span>${a.experienceMatch ? `<span>Experience: <b>${esc(a.experienceMatch)}</b></span>` : ''}${a.closingTheGap.length ? `<span>📘 <b>${a.closingTheGap.length}</b> gap${a.closingTheGap.length === 1 ? '' : 's'} being closed by courses</span>` : ''}${a.unverified ? `<span style="color:#8A6100">${a.unverified} claim${a.unverified === 1 ? '' : 's'} to double-check</span>` : ''}${qk.score != null ? `<span title="Score from the quick ranking, before the deep check read the full CV">Before deep check: ${qk.score}</span>` : ''}</div>
+      ${whyScore(a)}
+      <div style="display:flex;gap:14px;align-items:center;margin-top:8px;flex-wrap:wrap"><button class="link" data-mmore="${i}">${x.open ? 'Less ▴' : '📞 Phone interview, gaps & why ▾'}</button>${tally(x.screen)}</div>
+    </div>
+    ${actions}
+    ${x.open ? `<div class="mdetail">
+      <div><h5>Strengths</h5><ul>${a.strengths.map((s) => `<li>${esc(s)}</li>`).join('') || '<li>-</li>'}</ul></div>
+      <div><h5>Gaps</h5><ul>${a.gaps.map((s) => `<li>${esc(s)}</li>`).join('') || '<li>-</li>'}</ul></div>
+      ${a.closingTheGap.length ? `<div style="grid-column:1/-1"><h5>Closing the gap</h5>${a.closingTheGap.map((g) => `<div class="gapfix">📘 <b>${esc(g.gap)}</b>: doing "${esc(g.course)}"${g.due ? `, due ${esc(fmtYmd(g.due) || g.due)}` : ''}</div>`).join('')}</div>` : ''}
+      <div><h5>Advert keywords shown in CV <span style="text-transform:none;letter-spacing:0;font-weight:500">(incl. equivalents)</span></h5><div class="chips" style="margin:0">${a.keywordsFound.map((k) => `<span class="chip hit">${esc(k)}</span>`).join('') || '-'}</div></div>
+      <div><h5>Advert keywords not shown in CV</h5><div class="chips" style="margin:0">${a.keywordsMissing.map((k) => `<span class="chip">${esc(k)}</span>`).join('') || '-'}</div></div>
+      ${phoneScreen(x, i)}
+    </div>` : ''}
+  </article>`;
+}
+
+// ---- phone interview: questions + what a good answer sounds like + capture ----
+const RATING = [['strong', 'Strong'], ['ok', 'OK'], ['weak', 'Weak']];
+function tally(screen) {
+  const r = (screen?.answers || []).map((a) => a.rating).filter(Boolean);
+  if (!r.length) return '';
+  const n = (k) => r.filter((v) => v === k).length;
+  return `<span class="tally">📞 ${n('strong') ? `<i class="s">${n('strong')} strong</i>` : ''}${n('ok') ? `<i class="o">${n('ok')} OK</i>` : ''}${n('weak') ? `<i class="w">${n('weak')} weak</i>` : ''}</span>`;
+}
+const tallyText = (screen) => {
+  const r = (screen?.answers || []).map((a) => a.rating).filter(Boolean);
+  if (!r.length) return '';
+  const n = (k) => r.filter((v) => v === k).length;
+  return `Phone screen: ${[n('strong') && `${n('strong')} strong`, n('ok') && `${n('ok')} OK`, n('weak') && `${n('weak')} weak`].filter(Boolean).join(' · ')}`;
+};
+function phoneScreen(x, i) {
+  // older results stored plain question strings
+  const qs = (x.result.interviewQuestions || []).map((q) => (typeof q === 'string' ? { question: q, tests: '', goodAnswer: '', listenFor: [], redFlags: [] } : q));
+  if (!qs.length) return '';
+  const ans = x.screen?.answers || [];
+  return `<div class="phone">
+    <div class="phone-head"><h5>📞 Questions for the phone interview</h5>${tally(x.screen)}</div>
+    <p class="meta" style="margin:0 0 10px">Read each question as written. Compare what they say with the green box. You don't need to know the subject, just listen for the points. Jot down what they said and rate it, and it saves as you go.</p>
+    ${qs.map((q, k) => `<div class="pq">
+      <div class="qn">Question ${k + 1}</div>
+      <div class="q">“${esc(q.question)}”</div>
+      ${q.tests ? `<div class="tests">Tests: ${esc(q.tests)}</div>` : ''}
+      ${q.goodAnswer ? `<div class="good"><b>A good answer sounds like</b>${esc(q.goodAnswer)}</div>` : ''}
+      ${q.listenFor.length || q.redFlags.length ? `<div class="lf">
+        ${q.listenFor.length ? `<div><h6>Listen for</h6><ul>${q.listenFor.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>` : '<div></div>'}
+        ${q.redFlags.length ? `<div class="red"><h6>Red flags</h6><ul>${q.redFlags.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>` : ''}
+      </div>` : ''}
+      <div class="cap">
+        <div><textarea data-note="${i}:${k}" placeholder="What did they say? (your notes)"${match.match.readOnly ? ' readonly' : ''}>${esc(ans[k]?.notes || '')}</textarea><div class="savedtag" id="sv-${i}-${k}"></div></div>
+        <div class="rate">${RATING.map(([v, l]) => `<button type="button" class="${v}${ans[k]?.rating === v ? ' on' : ''}" data-rate="${i}:${k}:${v}"${match.match.readOnly ? ' disabled' : ''}>${l}</button>`).join('')}</div>
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+const screenTimers = {};
+async function saveScreen(x, i, k) {
+  const qs = x.result.interviewQuestions || [];
+  const answers = qs.map((_, n) => ({ notes: x.screen?.answers?.[n]?.notes || '', rating: x.screen?.answers?.[n]?.rating || '' }));
+  try {
+    const r = await api(`/match/${encodeURIComponent(match.match.id)}/screen/${encodeURIComponent(x.id)}`, { method: 'PUT', body: JSON.stringify({ answers }) });
+    x.screen = r.screen;
+    const tag = $(`sv-${i}-${k}`); if (tag) { tag.textContent = 'Saved'; setTimeout(() => (tag.textContent = ''), 1500); }
+  } catch (err) { const tag = $(`sv-${i}-${k}`); if (tag) tag.textContent = err.message; }
+}
+function wireScreens(ranked) {
+  if (match.match.readOnly) return; // a manager viewing a teammate's search can read the notes, not change them
+  $('matchOut').querySelectorAll('[data-note]').forEach((t) => (t.oninput = () => {
+    const [i, k] = t.dataset.note.split(':').map(Number); const x = ranked[i];
+    x.screen = x.screen || { answers: [] };
+    x.screen.answers[k] = { ...(x.screen.answers[k] || {}), notes: t.value };
+    clearTimeout(screenTimers[`${i}:${k}`]);
+    screenTimers[`${i}:${k}`] = setTimeout(() => saveScreen(x, i, k), 700);
+  }));
+  $('matchOut').querySelectorAll('[data-rate]').forEach((b) => (b.onclick = async () => {
+    const [i, k, v] = b.dataset.rate.split(':'); const x = ranked[+i];
+    x.screen = x.screen || { answers: [] };
+    const cur = x.screen.answers[+k] || {};
+    x.screen.answers[+k] = { ...cur, rating: cur.rating === v ? '' : v }; // tap again to clear
+    await saveScreen(x, +i, +k);
+    drawMatch();
+  }));
+}
+
+$('searchForm').onsubmit = (e) => { e.preventDefault(); search(1); };
+$('sort').onchange = () => search(1);
+$('clear').onclick = () => { setParams({}); searchEmpty(); };
+
+// POPIA: nobody is shown until the recruiter actually searches (the server enforces this too)
+const hasCriteria = () => { const p = getParams(); return [...TEXT_F, 'momentum', 'licence'].some((k) => p[k]); };
+function searchEmpty() {
+  current = []; selId = null;
+  if ($('preview')) renderPreview(null);
+  $('summary').textContent = '';
+  $('pager').innerHTML = '';
+  $('results').innerHTML = `<div class="empty search-empty">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#98A1B3" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <h3>Search to see candidates</h3>
+    <p>Type a job title, skill or phrase, or choose a filter. To protect candidates' privacy (POPIA), people only appear for a search you run.</p></div>`;
+}
+async function search(p = 1) {
+  moreCount();
+  if (!hasCriteria()) return searchEmpty();
+  page = p;
+  const params = new URLSearchParams({ ...getParams(), page });
+  $('searchErr').textContent = ''; $('searchBtn').disabled = true; $('summary').textContent = 'Searching…';
+  try {
+    const r = await api(`/candidates?${params}`);
+    const filtered = [...params.entries()].some(([k, v]) => v && !['sort', 'page'].includes(k));
+    $('summary').innerHTML = filtered ? `<span><b>${r.total}</b> of ${r.pool} candidates match</span>` : `<span>All <b>${r.pool}</b> candidates sharing their CV</span>`;
+    render(r.candidates);
+    pager(r.page, r.pages);
+  } catch (err) { handle(err); $('summary').textContent = ''; }
+  finally { $('searchBtn').disabled = false; }
+}
+// ---------------------------------------------------------------- Jobs tab
+// Recruiters post jobs; candidates see ONLY the spec in the app (no agency/client) and can say
+// "I'm interested" (= consent to share their CV with this recruiter). For now the app shows
+// these jobs in development builds only (Expo Go), so the store apps are not affected.
+let jobs = [], activeJob = null;
+const JSTATUS = { draft: ['Draft', 'st-draft'], published: ['Live in app', 'st-live'], closed: ['Closed', 'st-closed'] };
+async function loadJobs() {
+  try { jobs = (await api('/jobs')).jobs; drawJobs(); if (!activeJob) jobs.length ? openJob(jobs[0].id) : jobEditor(); }
+  catch (err) { handle(err); }
+}
+function drawJobs() {
+  $('jobCount').textContent = jobs.length;
+  $('jobList').innerHTML = jobs.length ? jobs.map((j) => `<button class="folder${j.id === activeJob ? ' on' : ''}" data-jid="${esc(j.id)}">
+      <span class="fico">${BRIEFCASE}</span><span><span class="ftitle">${esc(j.title)}</span><span class="fmeta" style="display:block">${esc([j.location, j.closingDate && 'closes ' + fmtYmd(j.closingDate)].filter(Boolean).join(' · '))}</span>
+      <span class="fstats"><span class="jst ${JSTATUS[j.status][1]}">${JSTATUS[j.status][0]}</span><span class="g">${j.interested} interested</span></span></span></button>`).join('')
+    : '<div class="fempty">No jobs yet. Post one and it appears in the app for candidates (test build).</div>';
+  $('jobList').querySelectorAll('[data-jid]').forEach((b) => (b.onclick = () => openJob(b.dataset.jid)));
+}
+$('newJob').onclick = () => { activeJob = null; drawJobs(); jobEditor(); };
+function jobEditor(j = {}) {
+  $('jobMain').innerHTML = `<div class="jcard">
+    <div class="jc-h"><h2>${j.id ? 'Edit job' : 'Post a job'}</h2><p class="meta">Candidates see only this spec in the app: no agency, client or contact details. Leave your agency's and the client's name out of the text.</p></div>
+    <div class="jgrid">
+      <div class="field"><label for="jTitle">Job title</label><input id="jTitle" value="${esc(j.title || '')}" placeholder="e.g. IT Support Technician (1st Line)"></div>
+      <div class="field"><label for="jLoc">Location</label><input id="jLoc" value="${esc(j.location || '')}" placeholder="e.g. Johannesburg (hybrid)"></div>
+      <div class="field"><label for="jClose">Closing date</label><input id="jClose" type="date" value="${esc(j.closingDate || '')}"></div>
+    </div>
+    <div class="field"><label for="jSpec">Job spec <button type="button" class="link" id="jFile" style="text-transform:none;letter-spacing:0;margin-left:8px">Fill from a file (PDF, Word, screenshot)</button></label>
+      <textarea id="jSpec" rows="16" placeholder="Duties, requirements, nice-to-haves, hours, salary band…">${esc(j.spec || '')}</textarea></div>
+    <input type="file" id="jFileIn" hidden accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,application/pdf,text/plain,image/*">
+    <div class="err" id="jErr"></div>
+    <div class="mbtns" style="max-width:520px">${j.id ? '<button class="btn ghost" id="jCancel">Cancel</button>' : '<button class="btn ghost" id="jDraft">Save draft</button>'}<button class="btn gold" id="jPub">${j.id ? 'Save changes' : 'Publish to the app'}</button></div>
+  </div>`;
+  $('jFile').onclick = () => $('jFileIn').click();
+  $('jFileIn').onchange = async () => {
+    const f = $('jFileIn').files[0]; if (!f) return;
+    try {
+      const data = await new Promise((ok, bad) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1] || ''); rd.onerror = bad; rd.readAsDataURL(f); });
+      const { text } = await api('/match/read', { method: 'POST', body: JSON.stringify({ name: f.name, type: f.type, data }) });
+      $('jSpec').value = text; if (!$('jTitle').value) $('jTitle').value = (text.split('\n').find((l) => l.trim()) || '').trim().slice(0, 120);
+    } catch (err) { $('jErr').textContent = err.message; }
+  };
+  const save = async (publish) => {
+    const body = { title: $('jTitle').value, location: $('jLoc').value, closingDate: $('jClose').value, spec: $('jSpec').value, publish };
+    try {
+      if (j.id) { await api(`/jobs/${encodeURIComponent(j.id)}`, { method: 'PUT', body: JSON.stringify(body) }); toast('Job saved'); activeJob = j.id; }
+      else { const r = await api('/jobs', { method: 'POST', body: JSON.stringify(body) }); activeJob = r.job.id; toast(publish ? 'Published: candidates can see it in the app (test build)' : 'Draft saved'); }
+      await loadJobs(); openJob(activeJob);
+    } catch (err) { $('jErr').textContent = err.message; }
+  };
+  if ($('jDraft')) $('jDraft').onclick = () => save(false);
+  if ($('jCancel')) $('jCancel').onclick = () => openJob(j.id);
+  $('jPub').onclick = () => save(true);
+}
+async function openJob(id) {
+  activeJob = id; drawJobs();
+  $('jobMain').innerHTML = '<div class="skel">Opening…</div>';
+  try {
+    const { job: j, people } = await api(`/jobs/${encodeURIComponent(id)}/interested`);
+    const [st, cls] = JSTATUS[j.status];
+    $('jobMain').innerHTML = `<div class="jcard">
+      <div class="jc-h"><div><span class="jst ${cls}">${st}</span><h2>${esc(j.title)}</h2><p class="meta">${esc([j.location, j.closingDate && 'closes ' + fmtYmd(j.closingDate), 'posted ' + fmtDate(j.createdAt)].filter(Boolean).join(' · '))}</p></div>
+        <div class="jc-acts">${j.recruiterUid === undefined ? '' : ''}<button class="btn ghost small" id="jEdit">Edit</button>${j.status === 'published' ? '<button class="btn ghost small" id="jClose2">Close job</button>' : '<button class="btn gold small" id="jPub2">Publish to the app</button>'}</div></div>
+      <details class="spec"><summary>The job spec candidates see</summary><pre>${esc(j.spec)}</pre></details>
+    </div>
+    <div class="jint-h"><h3>Interested candidates <span class="fcount">${people.filter((x) => !x.rejected).length}</span></h3><p class="meta">They tapped "I'm interested" in the app, which is their consent to share their CV with you. Each one shows their CV history, so you can see how their CV has changed.</p></div>
+    ${people.length ? people.map((x, i) => interestedCard(x, i, j)).join('') : '<div class="empty">Nobody yet. Candidates see this job in the app (test build) and can tap "I\'m interested".</div>'}`;
+    $('jEdit').onclick = () => jobEditor(j);
+    if ($('jClose2')) $('jClose2').onclick = async () => { await api(`/jobs/${encodeURIComponent(j.id)}`, { method: 'PUT', body: JSON.stringify({ status: 'closed' }) }); toast('Job closed: it no longer shows in the app'); loadJobs(); openJob(j.id); };
+    if ($('jPub2')) $('jPub2').onclick = async () => { await api(`/jobs/${encodeURIComponent(j.id)}`, { method: 'PUT', body: JSON.stringify({ status: 'published' }) }); toast('Published to the app (test build)'); loadJobs(); openJob(j.id); };
+    $('jobMain').querySelectorAll('[data-jopen]').forEach((b) => (b.onclick = () => reveal(people[b.dataset.jopen].person, b)));
+    $('jobMain').querySelectorAll('[data-jstar]').forEach((b) => (b.onclick = async () => {
+      const p = people[b.dataset.jstar].person;
+      try {
+        if ((p.shortlistedFor || []).includes(j.title)) { await api(`/shortlist/candidate/${encodeURIComponent(p.id)}?role=${encodeURIComponent(j.title)}`, { method: 'DELETE' }); toast(`Removed from <b>${esc(j.title)}</b>`); }
+        else { await api('/shortlist/entry', { method: 'POST', body: JSON.stringify({ candidateId: p.id, roleTitle: j.title, source: 'job' }) }); toast(`Shortlisted for <b>${esc(j.title)}</b>`); }
+        refreshMe(); openJob(j.id);
+      } catch (err) { toast(esc(err.message)); }
+    }));
+    // "Not a fit": a kind message in their app, then the job goes away for them
+    $('jobMain').querySelectorAll('[data-jrej]').forEach((b) => (b.onclick = async () => {
+      const p = people[b.dataset.jrej].person;
+      const ok = await ask(`<div class="mtop"><div class="k">Not a fit</div><h3>Let ${esc(p.name)} know it's a no?</h3><p class="job">${esc(j.title)}</p></div>
+        <div class="mbody"><p style="margin:0 0 10px">They'll see this in the app, once:</p>
+        <blockquote style="margin:0;padding:12px 14px;border-radius:12px;background:#F4F6FB;font-size:14px;line-height:1.5">"Unfortunately the recruiter has decided not to take your application further for <b>${esc(j.title)}</b>. That's not the end: your courses still count, and new jobs come in every day."</blockquote>
+        <p class="meta" style="margin:12px 0 0">After this their CV is no longer shared with you through this job. You can't undo it.</p>
+        <div class="mbtns" style="margin-top:16px"><button class="btn ghost" id="xNo">Cancel</button><button class="btn" id="xYes">Yes, it's not a fit</button></div></div>`, (finish) => {
+        $('xNo').onclick = () => finish(false);
+        $('xYes').onclick = () => finish(true);
+      });
+      if (!ok) return;
+      try { await api(`/jobs/${encodeURIComponent(j.id)}/interested/${encodeURIComponent(p.id)}/reject`, { method: 'POST' }); toast(`${esc(p.name)} will be told kindly in the app`); loadJobs(); openJob(j.id); }
+      catch (err) { toast(esc(err.message)); }
+    }));
+    $('jobMain').querySelectorAll('[data-file]').forEach((b) => (b.onclick = async () => {
+      const [cid, which] = b.dataset.file.split(':');
+      try {
+        const f = await api(`/jobs/candidates/${encodeURIComponent(cid)}/original?which=${which}`);
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], { type: f.mimeType })); a.download = f.fileName; a.click();
+      } catch (err) { toast(esc(err.message)); }
+    }));
+  } catch (err) { handle(err); }
+}
+/** One interested candidate + their honest CV history. */
+function interestedCard(x, i, j) {
+  if (x.rejected) {
+    const p = x.person;
+    return `<article class="card icard rej"><div class="sr-top"><div class="chead"><span class="cav">${esc(initials(p.name))}</span><div><h3>${esc(p.name)}</h3>
+      <div class="facts"><span class="rejtag">Not a fit · ${esc(fmtDate(x.rejectedAt))}</span><span>${x.seenAt ? `${IC.clock}told in the app, read ${esc(fmtDate(x.seenAt))}` : `${IC.clock}told in the app, not read yet`}</span></div></div></div></div>
+      <p class="meta" style="margin:8px 0 0">Their CV is no longer shared with you through this job.</p></article>`;
+  }
+  const p = x.person, h = x.history, ch = h.changes;
+  const on = (p.shortlistedFor || []).includes(j.title);
+  const group = (label, list, cls, note) => (list.length ? `<div class="hg"><h6>${label}${note ? ` <em>${note}</em>` : ''}</h6><div class="chips" style="margin:0">${list.map((t) => `<span class="hc ${cls}">${esc(typeof t === 'string' ? t : `${t.from} → ${t.to}`)}</span>`).join('')}</div></div>` : '');
+  const selfN = ch.selfReported.length;
+  const verdict = selfN || ch.renamedByCandidate.length || h.profileEditedAfterUpload
+    ? `<span class="hv warn">Check in the interview: ${[selfN && `${selfN} skill${selfN === 1 ? '' : 's'} added by the candidate`, ch.renamedByCandidate.length && `${ch.renamedByCandidate.length} renamed`, h.profileEditedAfterUpload && 'profile edited after upload'].filter(Boolean).join(' · ')}</span>`
+    : '<span class="hv ok">No self-added skills. Everything shown comes from their uploaded CV.</span>';
+  const file = (f, which, label) => (f ? `<div class="hfile"><span>${label}</span><b>${esc(f.fileName)}</b><em>${esc(f.uploadedAt ? fmtDate(f.uploadedAt) : '')}</em>${f.available ? `<button class="link" data-file="${esc(p.id)}:${which}">Download</button>` : ''}</div>` : '');
+  return `<article class="card icard">
+    <div class="sr-top"><div class="chead"><span class="cav">${esc(initials(p.name))}</span><div><h3>${esc(p.name)}</h3>
+      <div class="facts">${p.location ? `<span>${IC.pin}${esc(p.location)}</span>` : ''}${p.yearsExperience != null ? `<span>${IC.case}${p.yearsExperience} yrs</span>` : ''}<span>${IC.clock}interested ${esc(fmtDate(x.at))}</span></div></div></div>
+      <div class="sr-acts" style="flex-direction:row"><button class="btn small" data-jopen="${i}">View CV &amp; contact</button><button class="star${on ? ' on' : ''}" data-jstar="${i}">${on ? '★ Shortlisted' : '☆ Shortlist'}</button><button class="btn ghost small danger" data-jrej="${i}">Not a fit</button></div></div>
+    ${p.story ? `<p class="story">${esc(p.story)}</p>` : ''}
+    <div class="hist">
+      <div class="hist-h"><h5>CV history <span class="meta">(keeps the CV honest)</span></h5>${verdict}</div>
+      <div class="hfiles">${file(h.files.first, 'first', 'First upload')}${h.files.sameFile ? '' : file(h.files.current, 'current', 'Current CV')}${!h.files.firstKnown ? '<div class="hfile"><span>First upload</span><em>uploaded before first CVs were kept</em></div>' : ''}</div>
+      <div class="htimeline">${h.versions.map((v) => `<span class="hv-step${v.current ? ' cur' : ''}"><b>v${v.version}</b>${esc(fmtDate(v.at))}<em>${esc(v.fileName || '')}</em></span>`).join('<i></i>')}</div>
+      <div class="hsum">Skills from the first CV: <b>${h.skills.first}</b> · now: <b>${h.skills.now}</b> · confirmed by the candidate: <b>${ch.confirmedByCandidate}</b>${h.tailoredCvs.length ? ` · tailored CVs made: <b>${h.tailoredCvs.length}</b> (${h.tailoredCvs.map((t) => esc(t.job)).join(', ')})` : ''}${h.profileEditedAfterUpload ? ` · profile edited ${esc(fmtDate(h.profileEditedAfterUpload))}` : ''}</div>
+      ${group('Added by the candidate', ch.selfReported, 'self', 'self-reported, not verified')}${group('Added by a newer CV', ch.addedByNewerCv, 'newer')}${group('In the first CV, not in the latest', ch.droppedSinceFirst, 'dropped')}${group('Removed by the candidate', ch.removedByCandidate, 'removed')}${group('Renamed by the candidate', ch.renamedByCandidate, 'renamed')}
+    </div>
+  </article>`;
+}
+
+// ------------------------------------------------------- the shortlist, by role
+// "I shortlisted this person with these skills for this role" - with 100 people for 100 roles,
+// each record says which role, where they came from, why, what to probe and what to ask.
+const SOURCE = { job: ['Interested in your job', 'src-job'], search: ['CV search', 'src-search'], match: ['AI match', 'src-match'], deep: ['✦ Claude Opus deep check', 'src-deep'], legacy: ['Earlier shortlist', 'src-search'] };
+const STAGE = { shortlisted: 'Shortlisted', phone: 'Phone screen', interview: 'Interview', offer: 'Offer', hired: 'Hired', not_progressing: 'Not progressing' };
+let shortData = null;
+async function shortlist() {
+  $('summary').textContent = 'Loading…'; $('pager').innerHTML = '';
+  try { shortData = await api('/shortlist'); drawShortlist(); } catch (err) { handle(err); }
+}
+function drawShortlist() {
+  const { roles, total } = shortData;
+  $('summary').innerHTML = total ? `<b>${total}</b> ${total === 1 ? 'person' : 'people'} shortlisted across <b>${roles.length}</b> role${roles.length === 1 ? '' : 's'}` : '';
+  if (!roles.length) { current = []; renderPreview(null); return ($('results').innerHTML = '<div class="empty search-empty"><h3>Your shortlist is empty</h3><p>Shortlist people from Search CVs (you\'ll name the role) or from a job search (the role is the job). Each one is kept here with why, the skills that matched and what to ask.</p></div>'); }
+  const flat = [];
+  $('results').innerHTML = roles.map((g) => {
+    const src = {}; const stg = {};
+    g.entries.forEach((e) => { src[e.source] = (src[e.source] || 0) + 1; stg[e.stage] = (stg[e.stage] || 0) + 1; });
+    return `<section class="rgroup">
+      <div class="rg-h"><div class="rg-t"><span class="fico">${BRIEFCASE}</span><div><h3>${esc(g.title)}</h3>
+        <div class="rg-meta">${g.entries.length} ${g.entries.length === 1 ? 'person' : 'people'} · ${Object.entries(src).map(([k, n]) => `<span class="srcb ${SOURCE[k]?.[1] || ''}">${n} ${esc(SOURCE[k]?.[0] || k)}</span>`).join(' ')} · ${Object.entries(stg).map(([k, n]) => `${n} ${esc(STAGE[k] || k)}`).join(' · ')}</div></div></div></div>
+      ${g.entries.map((e) => { flat.push({ ...e.person, _entry: e }); return srec(e, flat.length - 1); }).join('')}
+    </section>`;
+  }).join('');
+  current = flat;
+  wireShortlist();
+  if (!current.some((c) => c.id === selId)) select(0, { quiet: true }); else select(current.findIndex((c) => c.id === selId), { quiet: true });
+}
+function srec(e, i) {
+  const p = e.person;
+  const [srcLabel, srcCls] = SOURCE[e.source] || [e.source, ''];
+  const qs = (e.questions || []).map((q) => (typeof q === 'string' ? { question: q, listenFor: [], redFlags: [] } : q));
+  return `<article class="card srec${p.id === selId ? ' sel' : ''}" data-sel="${i}">
+    <div class="sr-top">
+      <div class="chead"><span class="cav">${esc(initials(p.name))}</span><div style="min-width:0"><h3>${esc(p.name)}</h3>
+        <div class="facts">${p.location ? `<span>${IC.pin}${esc(p.location.split(',').slice(0, 2).join(','))}</span>` : ''}${p.yearsExperience != null ? `<span>${IC.case}${p.yearsExperience} yrs</span>` : ''}<span>${IC.clock}shortlisted ${esc(fmtDate(e.at))}</span></div></div></div>
+      <div class="sr-right">
+        ${e.score != null ? `<span class="sr-score" style="--c:${ringColor(e.score)}">${e.score}</span><span class="verdict v-${esc(vkey(e.verdict))}">${esc(VERDICT[vkey(e.verdict)])}</span>` : ''}
+        <select class="stage" data-stage="${esc(e.id)}" aria-label="Stage">${Object.entries(STAGE).map(([k, v]) => `<option value="${k}"${k === e.stage ? ' selected' : ''}>${v}</option>`).join('')}</select>
+      </div>
+    </div>
+    <div class="sr-src"><span class="srcb ${srcCls}">${esc(srcLabel)}</span>${e.query ? `<span class="meta">searched ${esc(e.query)}</span>` : ''}${e.matchId ? `<button class="link" data-job="${esc(e.matchId)}">Open the job search →</button>` : ''}</div>
+    <div class="sr-grid">
+      <div class="sr-why"><h5>Why shortlisted</h5><p>${esc(e.why || p.headline || '—')}</p></div>
+      <div><h5>Skills shown for this role</h5><div class="chips" style="margin:0">${e.matched.length ? e.matched.map((x) => `<span class="rq met">✓ ${esc(x)}</span>`).join('') : '<span class="meta">—</span>'}</div>
+        ${e.gaps.length ? `<h5 style="margin-top:10px">Gaps to probe</h5><div class="chips" style="margin:0">${e.gaps.map((x) => `<span class="rq missing">○ ${esc(x)}</span>`).join('')}</div>` : ''}</div>
+    </div>
+    <div class="sr-q">
+      <h5>Questions to ask ${qs.length ? `<span class="cnt">${qs.length}</span>` : ''}</h5>
+      ${qs.length ? qs.map((q, k) => `<details class="qa"${k === 0 ? ' open' : ''}><summary><b>Q${k + 1}.</b> ${esc(q.question)}</summary>
+          ${q.goodAnswer ? `<div class="good"><b>A good answer sounds like</b>${esc(q.goodAnswer)}</div>` : ''}
+          ${q.listenFor?.length ? `<div class="lf"><div><h6>Listen for</h6><ul>${q.listenFor.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>${q.redFlags?.length ? `<div class="red"><h6>Red flags</h6><ul>${q.redFlags.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>` : ''}</details>`).join('')
+        : `<button class="btn ghost small" data-genq="${esc(e.id)}">✦ Generate phone-interview questions for this role</button> <span class="meta">free · about 5 seconds</span>`}
+    </div>
+    <div class="sr-foot">
+      <textarea class="sr-note" data-enote="${esc(e.id)}" placeholder="Notes for this role (what they said, next steps)…">${esc(e.note)}</textarea>
+      <div class="sr-acts"><button class="btn small" data-open="${i}">View CV &amp; contact</button><button class="btn ghost small danger" data-remove="${esc(e.id)}" title="Remove from this role">Remove from role</button></div>
+    </div>
+  </article>`;
+}
+function wireShortlist() {
+  const R = $('results');
+  R.querySelectorAll('[data-sel]').forEach((el) => (el.onclick = (e) => { if (!e.target.closest('button,a,summary,input,label,details,select,textarea')) select(+el.dataset.sel); }));
+  R.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => reveal(current[b.dataset.open], b)));
+  R.querySelectorAll('[data-job]').forEach((b) => (b.onclick = () => { setView('match'); openMatch(b.dataset.job); }));
+  R.querySelectorAll('[data-stage]').forEach((sel) => (sel.onchange = async () => {
+    try { await api(`/shortlist/entry/${encodeURIComponent(sel.dataset.stage)}`, { method: 'PUT', body: JSON.stringify({ stage: sel.value }) }); toast(`Moved to <b>${esc(STAGE[sel.value])}</b>`); shortlist(); }
+    catch (err) { toast(esc(err.message)); }
+  }));
+  R.querySelectorAll('[data-enote]').forEach((t) => {
+    let timer;
+    t.oninput = () => { clearTimeout(timer); timer = setTimeout(() => api(`/shortlist/entry/${encodeURIComponent(t.dataset.enote)}`, { method: 'PUT', body: JSON.stringify({ note: t.value }) }).catch((err) => toast(esc(err.message))), 700); };
+  });
+  R.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = async () => {
+    try { await api(`/shortlist/entry/${encodeURIComponent(b.dataset.remove)}`, { method: 'DELETE' }); toast('Removed from this role'); refreshMe(); shortlist(); }
+    catch (err) { toast(esc(err.message)); }
+  }));
+  R.querySelectorAll('[data-genq]').forEach((b) => (b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Claude is writing questions…';
+    try { await api(`/shortlist/entry/${encodeURIComponent(b.dataset.genq)}/questions`, { method: 'POST', body: '{}' }); shortlist(); }
+    catch (err) { toast(esc(err.message)); b.disabled = false; b.textContent = '✦ Generate phone-interview questions for this role'; }
+  }));
+}
+function pager(p, pages) {
+  if (pages <= 1) return ($('pager').innerHTML = '');
+  $('pager').innerHTML = `${p > 1 ? `<button class="btn ghost small" data-p="${p - 1}">← Previous</button>` : ''}<span class="meta" style="align-self:center">Page ${p} of ${pages}</span>${p < pages ? `<button class="btn ghost small" data-p="${p + 1}">Next →</button>` : ''}`;
+  $('pager').querySelectorAll('button').forEach((b) => (b.onclick = () => { search(Number(b.dataset.p)); scrollTo(0, 0); }));
+}
+
+// ------------------------------------------------------------- learning
+const fmtDate = (ms) => (ms ? new Date(ms).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const fmtYmd = (ymd) => (ymd ? fmtDate(Date.parse(`${ymd}T12:00:00`)) : '');
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const BADGE_TIP = { learning: 'Has courses in progress right now', switch: 'Moving into a different kind of work than their job titles so far', applying: 'Has applied for a job through Skills to Tech', cert: 'Finished a course with an accepted certificate', ready: 'Has done every course needed for a job they want' };
+const badges = (list) => (list && list.length ? `<div class="badges">${list.map((b) => `<span class="bdg ${esc(b.key)}" title="${esc(BADGE_TIP[b.key] || '')}">${esc(b.label)}</span>`).join('')}</div>` : '');
+const SV = (d) => `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC = {
+  pin: SV('<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'),
+  case: SV('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/>'),
+  cap: SV('<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>'),
+  clock: SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  book: SV('<path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5v14z"/><path d="M4 19.5A2.5 2.5 0 006.5 22H20v-5"/>'),
+  check: SV('<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'),
+  arrow: SV('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+};
+const hasLearning = (L) => L && (L.pace.completed || L.pace.inProgress || L.completed.length || L.jobs.some((j) => j.coursesTotal));
+/** On every result card: the actual courses, by name. */
+function learnLine(L, i, open) {
+  if (!hasLearning(L)) return '';
+  const p = L.pace;
+  const head = [];
+  if (p.inProgress) head.push(`${IC.book}<b>${p.inProgress}</b> in progress`);
+  head.push(`${IC.check}<b>${p.completed}</b> finished${p.withCertificate ? ` (${p.withCertificate} with certificate)` : ''}`);
+  if (L.direction.heading.length) head.push(`${IC.arrow}Heading towards <b>${L.direction.heading.map(esc).join(', ')}</b>`);
+  const doing = L.inProgress.map((c) => `<span class="pill" title="${esc(c.forJob ? `for ${c.forJob}` : '')}">${esc(c.name)} <span class="meta">· ${plural(c.daysLeft, 'day')} left</span></span>`).join('');
+  const finished = L.completed.map((c) => `<span class="pill ${c.test ? 'test' : c.proof === 'certificate' ? 'cert' : 'done'}">${esc(c.name)}${c.test ? ' (test)' : c.proof === 'certificate' ? ' ✓ cert' : ''}</span>`).join('');
+  return `<div class="learn-line" style="margin-top:12px">${head.map((h) => `<span>${h}</span>`).join('')}</div>
+    ${doing ? `<div class="row" style="margin-top:6px"><span>Doing now:</span> ${doing}</div>` : ''}
+    ${finished ? `<div class="row" style="margin-top:4px"><span>Finished:</span> ${finished}</div>` : ''}
+    <button class="link" data-learn="${i}" style="margin-top:6px">${open ? 'Hide learning details ▴' : 'Show learning details ▾'}</button>`;
+}
+/** The whole learning story (shortlist + opened CV). */
+function learnPanel(L) {
+  if (!L || !L.jobs) return '';
+  const p = L.pace, d = L.direction;
+  if (!p.completed && !p.inProgress && !L.jobs.length && !L.completed.length && !d.suggestedPaths.length) return '<div class="learn"><h5>Learning on Skills to Tech</h5><p class="meta">No courses started yet.</p></div>';
+  const tiles = `<div class="tiles">
+    <div class="tile"><b>${p.completed}</b><span>courses finished${p.withCertificate ? ` · ${p.withCertificate} certified` : ''}</span></div>
+    <div class="tile"><b>${p.inProgress}</b><span>in progress</span></div>
+    <div class="tile"><b>${p.last30} / ${p.last90}</b><span>finished last 30 / 90 days</span></div>
+    <div class="tile"><b>${p.perMonth}</b><span>finished per month</span></div>
+    <div class="tile"><b style="font-size:14px;padding:4px 0">${p.lastCompletedAt ? esc(fmtDate(p.lastCompletedAt)) : '—'}</b><span>last course finished</span></div>
+  </div>`;
+  const dir = `<h5>Direction</h5><div class="dir">
+    ${d.heading.length ? `<span class="meta">Heading towards</span> ${d.heading.map((h) => `<span class="chip go">${esc(h)}</span>`).join('')}` : ''}
+    ${d.targetRoles.length ? `<span class="meta" style="margin-left:6px">Target roles</span> ${d.targetRoles.map((r) => `<span class="chip">${esc(r)}</span>`).join('')}` : ''}
+  </div>
+  ${d.learningFocus.length ? `<div class="dir" style="margin-top:6px"><span class="meta">Learning focus</span> ${d.learningFocus.map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>` : ''}
+  ${d.suggestedPaths.length ? `<div class="dir" style="margin-top:6px"><span class="meta">Paths their CV suits</span> ${d.suggestedPaths.map((r) => `<span class="chip">${esc(r)}</span>`).join('')}</div>` : ''}`;
+  const pill = (s) => `<span class="pill ${s === 'done' ? 'done' : s === 'certificate' ? 'cert' : s.includes('test') ? 'test' : s.includes('rejected') ? 'no' : ''}">${esc(s === 'certificate' ? 'certificate ✓' : s)}</span>`;
+  const jobs = L.jobs.length ? `<h5>Working towards these jobs</h5><div class="jobs">${L.jobs.map((j) => `<div class="jobp">
+      <div class="top"><span><b>${esc(j.title)}</b>${j.employer && !j.title.includes(j.employer) ? ` · ${esc(j.employer)}` : ''}${j.occupation ? ` <span class="meta">· ${esc(j.occupation)}</span>` : ''}</span>
+        <span class="meta">${j.readinessPct != null ? `<b style="color:var(--ink)">${j.coursesDone}/${j.coursesTotal}</b> courses · ${j.readinessPct}% ready` : 'no courses needed'}${j.closingDate ? ` · closes ${esc(fmtYmd(j.closingDate))}` : ''}</span></div>
+      ${j.readinessPct != null ? `<div class="bar"><i style="width:${Math.max(2, j.readinessPct)}%"></i></div>` : ''}
+      <div>${j.courses.map((c) => `<span class="pill" title="${esc(c.status)}">${esc(c.name)}</span>${pill(c.status)}`).join(' ')}
+        ${j.cvReady ? '<span class="pill done">tailored CV ready</span>' : ''}${j.applied ? `<span class="pill done">${esc(j.applied)}</span>` : ''}</div>
+    </div>`).join('')}</div>` : '';
+  const prog = L.inProgress.length ? `<h5>Courses in progress</h5>${L.inProgress.map((c) => `<div class="lrow">
+      <div><b>${esc(c.name)}</b>${c.forJob ? `<div class="sub">for ${esc(c.forJob)}</div>` : ''}</div>
+      <div style="text-align:right"><div class="sub">started ${esc(fmtDate(c.startedAt))} · due ${esc(fmtYmd(c.dueDate))} (${plural(c.daysLeft, 'day')} left)</div>
+        <div class="bar time" title="Time used between start and due date"><i style="width:${Math.max(2, c.timeUsedPct)}%"></i></div><div class="sub">${c.timeUsedPct}% of the time used</div></div>
+    </div>`).join('')}` : '';
+  const done = L.completed.length ? `<h5>Courses finished</h5>${L.completed.map((c) => `<div class="lrow">
+      <div><b>${esc(c.name)}</b>${c.forJob ? `<div class="sub">for ${esc(c.forJob)}</div>` : ''}</div>
+      <div style="text-align:right">${c.test ? '<span class="pill test">test upload - not counted</span>' : c.proof === 'certificate' ? `<span class="pill cert">certificate ✓${c.issuer ? ` · ${esc(c.issuer)}` : ''}${c.year ? ` ${esc(c.year)}` : ''}</span>` : '<span class="pill">self-reported</span>'}
+        <div class="sub">${esc(fmtDate(c.at))}</div></div>
+    </div>`).join('')}` : '';
+  return `<div class="learn"><h5>Learning on Skills to Tech</h5>${tiles}${dir}${jobs}${prog}${done}</div>`;
+}
+
+// splitAt (shortlist tab): cards from this index on are "Learners on Skills to Tech", not yet shortlisted
+function render(list, emptyText = 'No candidates match. Try fewer words, OR between alternatives, or fewer must-have skills.', splitAt = null) {
+  current = list;
+  if (!list.length) { $('results').innerHTML = `<div class="empty">${esc(emptyText)}</div>`; return; }
+  const heading = (i) =>
+    splitAt === null ? '' :
+    i === 0 && splitAt === 0 ? `<div class="empty" style="padding:22px">${esc(emptyText)}</div>${learnersHead()}` :
+    i === splitAt ? learnersHead() : '';
+  $('results').innerHTML = list.map((c, i) => heading(i) + card(c, i)).join('');
+  $('results').querySelectorAll('[data-learn]').forEach((b) => (b.onclick = () => { const c = current[b.dataset.learn]; c.expanded = !c.expanded; render(current, emptyText, splitAt); }));
+  $('results').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => reveal(current[b.dataset.open], b)));
+  $('results').querySelectorAll('[data-star]').forEach((b) => (b.onclick = () => toggleStar(current[b.dataset.star], b)));
+  // click a candidate (not one of its buttons) to preview them on the right
+  $('results').querySelectorAll('[data-sel]').forEach((el) => (el.onclick = (e) => { if (!e.target.closest('button,a,summary,input,label,details')) select(+el.dataset.sel); }));
+  if (!current.some((c) => c.id === selId)) select(0, { quiet: true });
+  else renderPreview(current.find((c) => c.id === selId));
+}
+
+// ---------------------------------------------------------- preview pane
+let selId = null;
+function select(i, { quiet = false } = {}) {
+  const c = current[i];
+  selId = c ? c.id : null;
+  $('results').querySelectorAll('[data-sel]').forEach((el) => { const on = +el.dataset.sel === i; el.classList.toggle('sel', on); el.setAttribute('aria-selected', on); });
+  if (c && !quiet) $('results').querySelector(`[data-sel="${i}"]`)?.scrollIntoView({ block: 'nearest' });
+  renderPreview(c);
+}
+function renderPreview(c) {
+  if (!c) return ($('preview').innerHTML = `<div class="pv-empty">${IC.case}<p>Select a candidate to see their full profile here.</p><small>Tip: use ↑ ↓ to move through the list, Enter to open the CV.</small></div>`);
+  const i = current.indexOf(c);
+  const terms = c.terms || [];
+  const list = (label, arr) => (arr && arr.length ? `<div class="pv-sec"><h5>${label}</h5><ul>${arr.map((x) => `<li>${hl(x, terms)}</li>`).join('')}</ul></div>` : '');
+  const facts = [c.location && [IC.pin, c.location], c.yearsExperience != null && [IC.case, `${c.yearsExperience} yr${c.yearsExperience === 1 ? '' : 's'} experience`], c.educationLevel && [IC.cap, c.educationLevel], c.lastActive && [IC.clock, ago(c.lastActive)]].filter(Boolean);
+  $('preview').innerHTML = `
+    <div class="pv-head">
+      <div class="chead"><span class="cav lg">${esc(initials(c.name))}</span><div style="min-width:0"><h3>${esc(c.name)}</h3>${c.headline ? `<div class="pv-role">${hl(c.headline, terms)}</div>` : ''}</div></div>
+      <div class="facts pv-facts">${facts.map(([ic, t]) => `<span>${ic}${esc(t)}</span>`).join('')}</div>
+      ${badges(c.badges)}
+      <div class="pv-actions"><button class="btn" id="pvOpen">View full CV &amp; contact</button><button class="star${c.shortlisted ? ' on' : ''}" id="pvStar">${c.shortlisted ? '★ Shortlisted' : '☆ Shortlist'}</button></div>
+    </div>
+    <div class="pv-body">
+      ${c.story ? `<div class="pv-sec"><h5>Summary</h5><p>${hl(c.story, terms)}</p></div>` : ''}
+      ${c.snippet ? `<div class="pv-sec"><h5>Why they matched</h5><div class="snippet" style="margin:0">${hl(c.snippet, terms)}</div>${c.matchedIn?.length ? `<div class="why">Found in: ${c.matchedIn.map(esc).join(', ')}</div>` : ''}</div>` : ''}
+      <div class="pv-sec"><h5>Skills <span class="cnt">${c.skillCount}</span></h5><div class="chips" style="margin:0">${c.skills.map((x) => `<span class="chip${(c.matchedSkills || []).some((m) => m.toLowerCase() === x.toLowerCase()) ? ' hit' : ''}">${esc(x)}</span>`).join('')}${c.skillCount > c.skills.length ? `<span class="chip more">+${c.skillCount - c.skills.length} more in the CV</span>` : ''}</div></div>
+      ${list('Job titles', c.roles)}${list('Education', c.education)}${list('Certifications', c.certifications)}${list('Courses finished', c.finishedCourses)}${list('Jobs they want', c.goingFor)}
+      ${hasLearning(c.learning) ? learnPanel(c.learning) : '<div class="pv-sec"><h5>Learning on Skills to Tech</h5><p class="meta" style="margin:0">No courses started yet.</p></div>'}
+      ${c.note ? `<div class="pv-sec"><h5>Your note</h5><div class="mynote" style="margin:0">${esc(c.note)}</div></div>` : ''}
+      <p class="pv-privacy">Contact details appear when you open the full CV. Each opening is logged for the candidate's privacy.</p>
+    </div>`;
+  $('pvOpen').onclick = (e) => reveal(c, e.currentTarget);
+  $('pvStar').onclick = (e) => toggleStar(c, e.currentTarget).then(() => render(current));
+}
+// keyboard: ↑ ↓ move through results, Enter opens the CV (not while typing in a box)
+document.addEventListener('keydown', (e) => {
+  if (view === 'match' || $('app').classList.contains('hidden') || !$('modal').classList.contains('hidden') || !$('overlay').classList.contains('hidden')) return;
+  if (e.target.closest?.('input,textarea,select')) return;
+  const i = current.findIndex((c) => c.id === selId);
+  if (e.key === 'ArrowDown' && i < current.length - 1) { e.preventDefault(); select(i + 1); }
+  else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); select(i - 1); }
+  else if (e.key === 'Enter' && i >= 0 && !e.target.closest?.('button')) { e.preventDefault(); reveal(current[i], $('pvOpen')); }
+});
+const learnersHead = () => `<div class="summary" style="margin-top:18px"><span><b>Learners on Skills to Tech</b> - people sharing their CV who are doing courses, most active first</span></div>`;
+
+function card(c, i) {
+  {
+    const terms = c.terms || [];
+    const hit = new Set(c.matchedSkills.map((s) => s.toLowerCase()));
+    const recent = c.lastActive && Date.now() - c.lastActive < 7 * 864e5;
+    const facts = [
+      c.location && [IC.pin, c.location.split(',').slice(0, 2).join(',')],
+      c.yearsExperience != null && [IC.case, `${c.yearsExperience} yr${c.yearsExperience === 1 ? '' : 's'} experience`],
+      c.educationLevel && [IC.cap, c.educationLevel],
+      c.lastActive && [IC.clock, ago(c.lastActive)],
+    ].filter(Boolean);
+    // long lists show 3, then "+N more" (the full detail is in the CV)
+    const row = (label, list) => (list && list.length ? `<div class="dl"><dt>${label}</dt><dd>${list.slice(0, 3).map((x) => hl(x, terms)).join(' · ')}${list.length > 3 ? ` <span class="more">+${list.length - 3} more</span>` : ''}</dd></div>` : '');
+    const SKILLS_SHOWN = 8;
+    return `<article class="card${c.id === selId ? ' sel' : ''}" data-sel="${i}" tabindex="0" aria-selected="${c.id === selId}">
+      <div>
+        <div class="chead"><span class="cav">${esc(initials(c.name))}</span><div style="min-width:0">
+          <h3>${esc(c.name)}${recent ? '<span class="badge">Active this week</span>' : ''}</h3>
+          <div class="facts">${facts.map(([ic, t]) => `<span>${ic}${esc(t)}</span>`).join('')}</div></div></div>
+        ${c.story ? `<p class="story">${hl(c.story, terms)}</p>` : c.headline ? `<p class="headline">${hl(c.headline, terms)}</p>` : ''}
+        ${badges(c.badges)}
+        ${c.snippet ? `<div class="snippet">${hl(c.snippet, terms)}</div>` : ''}
+        ${c.matchedIn && c.matchedIn.length ? `<div class="why">Matched in: ${c.matchedIn.map(esc).join(', ')}</div>` : ''}
+        <div class="chips">${c.skills.slice(0, SKILLS_SHOWN).map((s) => `<span class="chip${hit.has(s.toLowerCase()) ? ' hit' : ''}">${esc(s)}</span>`).join('')}${c.skillCount > SKILLS_SHOWN ? `<span class="chip more">+${c.skillCount - SKILLS_SHOWN} skills</span>` : ''}</div>
+        <dl class="details">${row('Job titles', c.roles)}${row('Education', c.education)}${row('Wants', c.goingFor)}${row('Courses finished', c.finishedCourses)}${row('Certifications', c.certifications)}</dl>
+        ${learnLine(c.learning, i, c.expanded)}
+        ${c.note ? `<div class="mynote">Your note: ${esc(c.note)}</div>` : ''}
+      </div>
+      <div class="actions">
+        <button class="btn" data-open="${i}">View CV &amp; contact</button>
+        <button class="star${c.shortlisted ? ' on' : ''}" data-star="${i}">${c.shortlisted ? '★ Shortlisted' : '☆ Shortlist'}</button>
+      </div>
+      ${c.expanded && hasLearning(c.learning) ? learnPanel(c.learning) : ''}
+    </article>`;
+  }
+}
+
+// ---------------------------------------------------------- shortlisting by role
+/** Modal question; resolves with a value, or null when cancelled (closing the sheet = cancel). */
+function ask(html, wire) {
+  return new Promise((done) => {
+    $('mcard').innerHTML = html;
+    $('modal').classList.remove('hidden');
+    pendingConfirm = (v) => done(v === false ? null : v);
+    const finish = (v) => { pendingConfirm = null; closeModal(); done(v); };
+    wire(finish);
+  });
+}
+async function pickRole(c) {
+  let roles = [];
+  try { roles = (await api('/shortlist/roles')).roles; } catch { /* still lets them type one */ }
+  const guess = ($('q').value || $('title').value || $('skills').value || '').replace(/"/g, '').trim();
+  return ask(`<div class="mtop"><div class="k">Shortlist</div><h3>Shortlist ${esc(c.name)} for which role?</h3><p class="job">Their record will show this role, why they matched and what to ask them.</p></div>
+    <div class="mbody">
+      ${roles.length ? `<label>Your roles</label><div class="rolepick">${roles.map((r) => `<button type="button" class="rp" data-role="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
+      <label for="newRole" style="margin-top:12px">${roles.length ? 'Or a new role' : 'Role'}</label>
+      <input id="newRole" placeholder="e.g. Junior Business Analyst" value="${esc(guess && !roles.length ? guess : '')}">
+      <div class="mbtns" style="margin-top:16px"><button class="btn ghost" id="rCancel">Cancel</button><button class="btn" id="rOk">Shortlist</button></div>
+    </div>`, (finish) => {
+    $('rCancel').onclick = () => finish(null);
+    $('mcard').querySelectorAll('[data-role]').forEach((b) => (b.onclick = () => finish(b.dataset.role)));
+    $('rOk').onclick = () => { const v = $('newRole').value.trim(); if (!v) return $('newRole').focus(); finish(v); };
+    $('newRole').onkeydown = (e) => { if (e.key === 'Enter') $('rOk').click(); };
+    setTimeout(() => $('newRole').focus(), 50);
+  });
+}
+function pickRemoveRole(c, roles) {
+  return ask(`<div class="mtop"><div class="k">Remove from shortlist</div><h3>Remove ${esc(c.name)} from which role?</h3><p class="job">They're shortlisted for ${roles.length} roles.</p></div>
+    <div class="mbody"><div class="rolepick">${roles.map((r) => `<button type="button" class="rp" data-role="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+      <div class="mbtns" style="margin-top:16px"><button class="btn ghost" id="rCancel">Cancel</button><button class="btn ghost" id="rAll">Remove from all roles</button></div></div>`, (finish) => {
+    $('rCancel').onclick = () => finish(null);
+    $('rAll').onclick = () => finish('');
+    $('mcard').querySelectorAll('[data-role]').forEach((b) => (b.onclick = () => finish(b.dataset.role)));
+  });
+}
+/**
+ * Click to shortlist, click again to remove.
+ *   from Search CVs / a CV: asks for the role (removing asks which, if several)
+ *   from a job search: the role is that job
+ */
+async function shortlistToggle(c, { matchId, roleTitle } = {}) {
+  const roles = c.shortlistedFor || [];
+  const setRoles = (list) => { c.shortlistedFor = list; c.shortlisted = list.length > 0; };
+  if (matchId) {
+    if (roles.includes(roleTitle)) {
+      await api(`/shortlist/candidate/${encodeURIComponent(c.id)}?role=${encodeURIComponent(roleTitle)}`, { method: 'DELETE' });
+      setRoles(roles.filter((r) => r !== roleTitle)); toast(`Removed ${esc(c.name)} from <b>${esc(roleTitle)}</b>`);
+    } else {
+      await api('/shortlist/entry', { method: 'POST', body: JSON.stringify({ candidateId: c.id, matchId }) });
+      setRoles([...roles, roleTitle]); toast(`Shortlisted ${esc(c.name)} for <b>${esc(roleTitle)}</b>`);
+    }
+  } else if (roles.length) {
+    const role = roles.length === 1 ? roles[0] : await pickRemoveRole(c, roles);
+    if (role === null) return false;
+    await api(`/shortlist/candidate/${encodeURIComponent(c.id)}${role ? `?role=${encodeURIComponent(role)}` : ''}`, { method: 'DELETE' });
+    setRoles(role ? roles.filter((r) => r !== role) : []);
+    toast(`Removed ${esc(c.name)} from <b>${esc(role || 'all roles')}</b>`);
+  } else {
+    const role = await pickRole(c);
+    if (!role) return false;
+    const r = await api('/shortlist/entry', { method: 'POST', body: JSON.stringify({ candidateId: c.id, roleTitle: role, source: 'search', params: getParams() }) });
+    setRoles([r.role]); toast(`Shortlisted ${esc(c.name)} for <b>${esc(r.role)}</b>`);
+  }
+  refreshMe();
+  return true;
+}
+async function toggleStar(c, btn) {
+  btn.disabled = true;
+  try {
+    if (!(await shortlistToggle(c))) return;
+    if (view === 'short') return shortlist();
+    render(current);
+  } catch (err) { handle(err); }
+  finally { btn.disabled = false; }
+}
+
+async function reveal(c, btn) {
+  btn.disabled = true;
+  try {
+    const { candidate } = await api(`/candidates/${encodeURIComponent(c.id)}/reveal`, { method: 'POST', body: '{}' });
+    showCv(candidate, c);
+    refreshMe();
+  } catch (err) { if (err.status === 401 || err.status === 403) return handle(err); alert(err.message); }
+  finally { btn.disabled = false; }
+}
+
+function showCv(c, card) {
+  const terms = card?.terms || [];
+  const list = (arr) => arr.map((x) => esc(typeof x === 'string' ? x : x?.name || '')).filter(Boolean).join(', ');
+  const links = (c.links || []).map((l) => { const u = safeUrl(typeof l === 'string' ? l : l?.url); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(typeof l === 'string' ? l.replace(/^https?:\/\//, '') : l.label || u)}</a>` : ''; }).join('');
+  $('sheet').innerHTML = `
+   <div class="cv">
+    <h2>${esc(c.fullName)}</h2>
+    <div class="meta">${[c.headline, c.location, c.yearsExperience != null ? `${c.yearsExperience} yrs experience` : ''].filter(Boolean).map(esc).join(' · ')}</div>
+    ${c.story ? `<p class="story">${esc(c.story)}</p>` : ''}
+    ${badges(c.badges)}
+    <div class="contact">
+      ${c.email ? `<a href="mailto:${esc(c.email)}">✉ ${esc(c.email)}</a>` : ''}
+      ${c.phone ? `<a href="tel:${esc(c.phone.replace(/[^+\d]/g, ''))}">☎ ${esc(c.phone)}</a>` : ''}
+      ${links}
+    </div>
+    ${c.outreach ? `<div class="talk">
+      <h4>Before you call</h4>
+      <ul>${c.outreach.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+      ${c.email ? `<button class="btn small" id="writeBtn">✉ Write to ${esc(c.fullName.split(' ')[0])}</button>
+      <div id="draftBox" class="hidden">
+        <input id="draftSubject" style="margin-top:10px;background:#fff" value="${esc(c.outreach.email.subject)}">
+        <textarea class="draft" id="draftBody">${esc(c.outreach.email.body)}</textarea>
+        <div style="display:flex;gap:8px;margin-top:8px"><button class="btn small" id="sendDraft">Open in my email</button><button class="btn small ghost" id="copyDraft">Copy</button><span class="saved" id="draftMsg" style="color:#9CE0B8;align-self:center"></span></div>
+      </div>` : ''}
+    </div>` : ''}
+    ${c.bio ? `<h4>About</h4><p>${hl(c.bio, terms)}</p>` : ''}
+    ${c.skills.length ? `<h4>Skills</h4><div class="chips">${c.skills.map((s) => `<span class="chip">${hl(s, terms)}</span>`).join('')}</div>` : ''}
+    ${c.work.length ? `<h4>Experience</h4>${c.work.map((w) => `<div class="job"><b>${hl(w.title, terms)}</b>${w.company ? ` · ${esc(w.company)}` : ''}<div class="meta">${esc([w.start, w.current ? 'present' : w.end].filter(Boolean).join(' – '))}${w.location ? ` · ${esc(w.location)}` : ''}</div>${w.highlights.length ? `<ul>${w.highlights.map((h) => `<li>${hl(h, terms)}</li>`).join('')}</ul>` : ''}</div>`).join('')}` : ''}
+    ${c.education.length ? `<h4>Education</h4>${c.education.map((e) => `<div class="job"><b>${esc(e.qualification)}</b>${e.institution ? ` · ${esc(e.institution)}` : ''}${e.year ? ` <span class="meta">(${esc(e.year)})</span>` : ''}</div>`).join('')}` : ''}
+    ${c.finishedCourses.length ? `<h4>Courses finished on Skills to Tech</h4><p>${list(c.finishedCourses)}</p>` : ''}
+    ${c.certifications.length ? `<h4>Certifications</h4><p>${list(c.certifications)}</p>` : ''}
+    ${c.languages.length ? `<h4>Languages</h4><p>${list(c.languages)}</p>` : ''}
+    ${c.achievements.length ? `<h4>Achievements</h4><ul>${c.achievements.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}
+    ${learnPanel(c.learning)}
+   </div>
+   <aside class="side">
+    <h4>Actions</h4>
+    <button class="btn" id="dlWord">Download CV (Word)</button>
+    <button class="btn ghost" onclick="window.print()">Print / save as PDF</button>
+    <button class="star${c.shortlisted ? ' on' : ''}" id="cvStar">${c.shortlisted ? '★ Shortlisted' : '☆ Shortlist'}</button>
+    <h4>Your private note</h4>
+    <textarea id="cvNote" placeholder="e.g. Good fit for the BI role - call Tuesday">${esc(c.note)}</textarea>
+    <div class="saved" id="noteSaved"></div>
+    ${c.goingFor.length ? `<h4>Jobs they want</h4><p style="font-size:13px;margin:0">${list(c.goingFor)}</p>` : ''}
+    ${c.lastActive ? `<h4>Activity</h4><p style="font-size:13px;margin:0">${esc(ago(c.lastActive))}</p>` : ''}
+    <h4></h4><button class="btn ghost" id="closeCv" style="width:100%">Close</button>
+   </aside>`;
+  $('overlay').classList.remove('hidden');
+  $('closeCv').onclick = closeCv;
+  if ($('writeBtn')) {
+    $('writeBtn').onclick = () => { $('draftBox').classList.toggle('hidden'); $('draftBody').focus(); };
+    $('sendDraft').onclick = () => { location.href = `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent($('draftSubject').value)}&body=${encodeURIComponent($('draftBody').value)}`; };
+    $('copyDraft').onclick = async () => {
+      try { await navigator.clipboard.writeText(`Subject: ${$('draftSubject').value}\n\n${$('draftBody').value}`); $('draftMsg').textContent = 'Copied'; }
+      catch { $('draftMsg').textContent = 'Select the text and copy it'; }
+    };
+  }
+  $('dlWord').onclick = async () => {
+    try {
+      const { fileName, data } = await api(`/candidates/${encodeURIComponent(c.id)}/cv.docx`);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0))], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+      a.download = fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } catch (err) { alert(err.message); }
+  };
+  const sync = (shortlisted, note) => { if (card) { card.shortlisted = shortlisted; card.note = note; } c.shortlisted = shortlisted; c.note = note; };
+  $('cvStar').onclick = async () => {
+    try {
+      if (card) c.shortlistedFor = card.shortlistedFor;
+      if (!(await shortlistToggle(c))) return;
+      sync(c.shortlisted, $('cvNote').value); if (card) card.shortlistedFor = c.shortlistedFor;
+      $('cvStar').classList.toggle('on', c.shortlisted); $('cvStar').textContent = c.shortlisted ? '★ Shortlisted' : '☆ Shortlist';
+    } catch (err) { alert(err.message); }
+  };
+  let t;
+  $('cvNote').oninput = () => {
+    clearTimeout(t); $('noteSaved').textContent = '';
+    t = setTimeout(async () => {
+      try {
+        await api(`/notes/${encodeURIComponent(c.id)}`, { method: 'PUT', body: JSON.stringify({ note: $('cvNote').value }) });
+        sync(c.shortlisted, $('cvNote').value);
+        $('noteSaved').textContent = 'Saved';
+      } catch (err) { $('noteSaved').textContent = err.message; }
+    }, 700);
+  };
+}
+function closeCv() {
+  $('overlay').classList.add('hidden'); $('sheet').innerHTML = '';
+  if (view === 'short') shortlist(); // reflect shortlist/note changes
+  else if (view === 'match') { if (match) drawMatch(); }
+  else render(current);
+}
+$('overlay').onclick = (e) => { if (e.target === $('overlay')) closeCv(); };
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('modal').classList.contains('hidden')) closeModal();
+  else if (!$('overlay').classList.contains('hidden')) closeCv();
+});
+
+// Local testing (server started with RECRUITER_DEV_NOAUTH=1): no sign-in on localhost.
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+if (LOCAL) save({ idToken: 'local-dev', refreshToken: '', exp: Date.now() + 864e5 * 365 });
+if (session) start();
+</script>
+</body></html>

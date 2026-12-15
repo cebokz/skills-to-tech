@@ -17,7 +17,7 @@ to make a new one.)
 
 - **Name:** Skills to Tech
 - **Subtitle:** Your CV to a tech job
-- **Category:** Primary: Business · Secondary: Education
+- **Category:** Primary: Business · Secondary: Lifestyle
 - **Age rating:** answer "None" to every content question -> 4+
   (sign-up is for 16+, stated in the Terms)
 - **Privacy Policy URL:** `<API URL>/account/legal/privacy`
@@ -37,7 +37,7 @@ to make a new one.)
 > - Make a CV tailored to each job, in a clean, ATS-friendly format (PDF or Word).
 > - Share it on WhatsApp, email or save it to your phone.
 >
-> Your CV is yours: we never sell your information, employer sharing is
+> Your CV is yours: employer sharing is
 > optional, and you can delete your account at any time in Settings.
 
 **Keywords:** cv,resume,jobs,tech jobs,ats,careers,courses,upskill,south africa,job search
