@@ -18,14 +18,16 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://us-central1-eduapp-5aa3d.cloudfunctions.net/s2tApi"
+        "EXPO_PUBLIC_API_URL": "https://us-central1-eduapp-5aa3d.cloudfunctions.net/s2tApi",
+        "EXPO_PUBLIC_SHARE_URL": "https://skillstotech.web.app"
       },
       "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://us-central1-eduapp-5aa3d.cloudfunctions.net/s2tApi"
+        "EXPO_PUBLIC_API_URL": "https://us-central1-eduapp-5aa3d.cloudfunctions.net/s2tApi",
+        "EXPO_PUBLIC_SHARE_URL": "https://skillstotech.web.app"
       },
       "android": {
         "credentialsSource": "local"
