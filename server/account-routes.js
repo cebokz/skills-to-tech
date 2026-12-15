@@ -145,11 +145,13 @@ router.get('/legal/privacy', (req, res) =>
 <li><b>Account:</b> your name, username and email address, and a secure password (we never see your password itself).</li>
 <li><b>Your CV:</b> the file you upload, the text in it, your photo if you add one, and the skills we find in it.</li>
 <li><b>Your job plans:</b> jobs you shortlist, the courses you add, certificates of completion you upload, links you add (e.g. GitHub), the tailored CVs we make, and your ratings and application results.</li>
+<li><b>Competitions (only if you join):</b> your points, and your first name, surname initial and town, which other users see on the leaderboard. Joining is optional and you can leave at any time.</li>
 <li><b>Basic technical data:</b> server logs (time, request, IP address) used to keep the service working and safe.</li></ul>
 <p>We do not collect your location, contacts, or advertising IDs, and we do not show ads.</p>
 <h2>Why we use it</h2><ul>
 <li>To read your CV and show your skills.</li><li>To match you with tech jobs and recommend courses.</li>
 <li>To check your certificates and make CVs tailored to a job.</li>
+<li>If you join a competition: to show your points and place on the leaderboard and to pick the winner.</li>
 <li>If you agree: to let recruiters and employers we invite find you, see your profile and learning progress, and view your CV about opportunities.</li>
 <li>To email you about new matching jobs, jobs closing soon, and jobs that close (you can turn these off in Settings).</li>
 <li>To keep your account safe and fix problems.</li></ul>

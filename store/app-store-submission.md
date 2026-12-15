@@ -26,54 +26,52 @@ to make a new one.)
   or link it in the description.
 - **Price:** Free. No in-app purchases.
 
+## What's New in This Version (1.1.0)
+
+> - Free tech certificates: official certificates you can get at no cost, updated every week.
+> - Compete and win: earn points for every course, badge and certificate you finish. One winner every competition.
+> - Jobs made clearer: see how close you are to each job and the exact courses that close the gap.
+> - Full job details before you apply, and Apply takes you straight to the employer's advert.
+> - Share any job or challenge a friend with a ready-made poster.
+> - Upload your certificate and it is checked and added to your CV.
+
 ## Description
 
 > Skills to Tech turns your CV into a plan for a tech job.
 >
 > - Upload your CV and see your skills.
-> - Get tech jobs in South Africa that match you, with how well you match.
-> - See exactly which courses close the gap - mostly free - with a countdown.
+> - Get tech jobs in South Africa that match you, and see how close you are to each one.
+> - See exactly which courses close the gap, mostly free.
+> - Get official tech certificates at no cost.
 > - Upload your certificate when you finish, and it goes on your CV.
+> - Join the competition: earn points for every course and certificate and win prizes.
 > - Make a CV tailored to each job, in a clean, ATS-friendly format (PDF or Word).
-> - Share it on WhatsApp, email or save it to your phone.
+> - Share jobs and your CV on WhatsApp, email or social media.
 >
-> Your CV is yours: employer sharing is
-> optional, and you can delete your account at any time in Settings.
+> Your CV is yours: employer sharing is optional, and you can delete your account at any time in Settings.
 
-**Keywords:** cv,resume,jobs,tech jobs,ats,careers,courses,upskill,south africa,job search
+**Keywords:** cv,resume,jobs,tech jobs,ats,careers,courses,certificates,upskill,south africa
 
 ## App Review Information -> Notes (paste as is)
 
 > Thank you for reviewing Skills to Tech.
 >
-> DEMO ACCOUNT: the account above already has a CV read, skills found and
-> matching jobs, so every screen has content. Log in with it - you do not need
-> to sign up. (Sign-up sends a 6-digit email code, then asks the user to accept
-> the Terms and Conditions.)
+> DEMO ACCOUNT: the account above already has a CV, skills and matching jobs, so every screen has content. Please log in with it; you do not need to sign up.
 >
 > SUGGESTED PATH (3 minutes):
-> 1. My CV tab: the user's CV in a standard ATS format. Share -> PDF/Word.
-> 2. Jobs tab: matching jobs. Tap "Shortlist" on a job, then Save.
-> 3. In progress tab: open the job. Tap "+ Add" on a recommended course,
->    then "Upload proof" - for this demo account ANY image or PDF is accepted
->    as a certificate (real users must upload a real certificate with their name).
-> 4. "Make my CV" builds a CV tailored to that job; "Apply" opens the employer's advert.
-> 5. Settings (gear icon on My CV): job emails, share CV with employers
->    (optional, opt-in), Privacy Policy, Terms, Help, Log out, and
->    Delete my account (in-app account deletion, guideline 5.1.1(v)).
+> 1. Jobs: matching jobs with how close the user is. Tap the arrow on a job to read the full job details. "Apply now" opens the employer's own advert.
+> 2. Tap the arrow next to a course to see what it covers, then "Add to my stack".
+> 3. In progress: open the course and tap "Upload my certificate". For this demo account any image or PDF is accepted (real users must upload a real certificate with their name, which is checked before it is accepted).
+> 4. Free certs: official certificates that cost nothing, with links to the provider.
+> 5. Competition (Leaderboard): users earn points for finished courses and checked certificates. Joining is optional and users can leave at any time. "Watch a live demo" shows how the board moves.
+> 6. Share: the share icon on a job makes a poster with a link to the app.
+> 7. Settings (gear icon on My CV): privacy policy, terms, job emails, optional sharing with employers, log out and Delete my account (guideline 5.1.1(v)).
 >
-> AI: before the first CV upload the app asks the user's permission to send the
-> CV text to our AI provider (DeepSeek), as required by guideline 5.1.2(i). The
-> demo account has already agreed. Withdraw: delete the CV or the account.
+> AI: before the first CV upload the app asks the user's permission to send CV and certificate text to a third-party AI service, as described in the privacy policy (guideline 5.1.2(i)). The demo account has already agreed.
 >
-> JOB ADVERTS: listings are collected from public job advert pages. We show
-> the title, employer, closing date and requirements, and link to the
-> original advert; users apply on the employer's own site.
+> No payments, no in-app purchases, no ads, no tracking.
 >
-> EMPLOYER SHARING: off by default; offered as an optional tick box at sign-up
-> and switchable in Settings. Every consent is recorded with a date.
->
-> No payments, no ads, no tracking. The app is for iPhone only.
+> COMPETITION (guideline 5.3): free to enter, no purchase needed. It is run and paid only by UMNCUBE (PTY) LTD; the official rules are on the Leaderboard screen and state that Apple is not a sponsor or involved in any way. Points come only from learning (courses and checked certificates), never from payments.
 
 ## App Privacy ("nutrition label")
 
