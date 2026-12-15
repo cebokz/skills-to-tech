@@ -28,7 +28,7 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://us-central1-eduapp-5aa3d.cloudfunctions.net/s2tApi",
         "EXPO_PUBLIC_SHARE_URL": "https://skillstotech.web.app",
-        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "armeabi-v7a,arm64-v8a"
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
       },
       "android": {
         "credentialsSource": "local"
