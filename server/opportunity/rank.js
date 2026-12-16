@@ -43,7 +43,7 @@ const reqKey = (t) =>
     .filter((w) => w.length > 1 && !['and', 'the', 'of', 'with', 'in', 'to', 'a', 'an', 'or', 'strong', 'good', 'excellent'].includes(w))
     .sort()
     .join('-');
-const MAX_STRETCH_HOURS = 250; // longer than this is not a realistic next step
+const MIN_DAYS_LEFT = 2; // a job closing sooner than this is left out (too late to act)
 const RES = new Map(RESOURCES.map((r) => [r.id, r]));
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / DAY);
 const addDays = (ymd, n) => new Date(new Date(ymd).getTime() + n * DAY).toISOString().slice(0, 10);
@@ -59,7 +59,10 @@ function evaluate(vacancy, match, ctx) {
     .filter((l) => l.req)
     .map((l) => (confirmedByYou(l) ? { ...l, status: 'confirmed', explanation: 'You confirmed you have this.' } : l));
   const daysRemaining = daysBetween(ctx.today, vacancy.closingDate);
-  if (daysRemaining < 14) return { excluded: 'closes in under 14 days' };
+  // Only jobs closing today or tomorrow are left out (was: under 14 days - owner 2026-12-16 "don't
+  // limit", half the live jobs were never shown). A job you can apply for now, closing in 5 days,
+  // is worth seeing; one that needs courses first reads "Needs more time".
+  if (daysRemaining < MIN_DAYS_LEFT) return { excluded: 'closes today or tomorrow' };
 
   // Treat alternative groups ("Python OR R") as ONE requirement.
   const units = [];
@@ -129,7 +132,8 @@ function evaluate(vacancy, match, ctx) {
   // for the next job like it), ranked after the jobs that fit - unless the
   // path is very long (persona test 2026-12-06: nobody saw "One skill away").
   const stretch = applyEffort.high > capacity;
-  if (stretch && effort.expected > MAX_STRETCH_HOURS) return { excluded: `needs ~${effort.high}h but only ~${capacity}h available before it closes` };
+  // A very long path is no longer left out (owner 2026-12-16 "don't limit"): it reads "Needs more
+  // time" and ranks after the jobs that fit (rank below), so it's a goal, not a promise.
   const needsComputer = capList.some((c) => c.needsComputer);
   if (needsComputer && ctx.hasComputer === false) return { excluded: 'learning needs a computer' };
 

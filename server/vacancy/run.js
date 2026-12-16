@@ -23,6 +23,9 @@ const { extractPosting } = require('./extract');
 const { analyzeVacancy } = require('./analyze');
 const bucket = require('./bucket');
 
+const OPEN_DAYS = 21; // a company-careers job with no closing date counts as closing this many days after we last saw it
+const AI_AT_ONCE = 6; // adverts read by the AI at the same time, per source (was 3: only ~160 of ~440 got read a night)
+
 async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, keywords = KEYWORDS, pagesPerKeyword = 2, sourceIds, log = console.log, sources: sourceOverride, persist = true } = {}) {
   // sourceOverride/persist=false: used by acceptance tests (no production writes)
   const started = Date.now();
@@ -33,14 +36,29 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
   const sources = (sourceOverride || SOURCES).filter((s) => s.enabled && (!sourceIds || sourceIds.includes(s.id)));
   const noop = { set: async () => {}, get: async () => ({ data: () => undefined }) };
   const docRef = (p) => (persist ? bucket.db().doc(p) : noop);
-  for (const source of sources) {
+  // Every source at the same time (owner 2026-12-16: "maximum jobs from as many places as
+  // possible"). Each is a different website and politeFetch spaces requests per website, so
+  // this is just as polite - one slow site no longer eats the others' time.
+  await Promise.all(sources.map((source) => scrapeSource(source)));
+  async function scrapeSource(source) {
     const st = { listed: 0, fetched: 0, created: 0, updated: 0, unchanged: 0, withdrawn: 0, active: 0, notTech: 0, other: 0, errors: [] };
     summary.sources[source.id] = st;
     const healthRef = docRef(`vacancySources/${source.id}`);
     try {
       // 1. discover advert URLs
       const urls = new Set();
-      for (const kw of keywords) {
+      // A source with fixed pages (listingUrls: field pages, company job APIs) reads each once.
+      for (const listUrl of source.listingUrls ? source.listingUrls() : []) {
+        if (outOfTime()) break;
+        try {
+          const res = await politeFetch(listUrl);
+          (res.status < 400 ? source.parseListing(res.text, listUrl) : []).forEach((u) => urls.add(u));
+        } catch (e) {
+          if (e instanceof BlockedError) throw e;
+          st.errors.push(`listing ${listUrl}: ${e.message}`);
+        }
+      }
+      for (const kw of source.listingUrls ? [] : keywords) {
         for (let page = 1; page <= pagesPerKeyword; page++) {
           if (outOfTime()) break;
           const listUrl = source.listingUrl(kw, page);
@@ -90,7 +108,7 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
           }
           continue;
         }
-        const base = extractPosting(res.text, url, { descriptionSelector: source.descriptionSelector });
+        const base = source.extract ? source.extract(res.text, url) : extractPosting(res.text, url, { descriptionSelector: source.descriptionSelector });
         if (!base || !base.title) {
           if (seen?.vacancyId && source.missingPostingMeansClosed) gone.push([url, seen.vacancyId]);
           else st.other++;
@@ -98,13 +116,18 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
         }
         parsed++;
         const fp = bucket.fingerprint(base);
+        // Company careers pages give no closing date: the job is open until the employer takes it
+        // down. We re-check it every run, so it counts as closing OPEN_DAYS from the last check
+        // (rolled forward below) - set AFTER the fingerprint so the rolling date isn't a "change".
+        const rolling = source.openUntilRemoved && !base.validThrough ? bucket.addDaysToToday(OPEN_DAYS) : null;
+        if (rolling) base.validThrough = rolling;
         if (seen && seen.fingerprint === fp) {
           await bucket.urlRef(url).set({ lastSeenAt: Date.now(), lastFetchedAt: Date.now() }, { merge: true });
-          if (seen.vacancyId) await bucket.db().doc(`vacancies/${seen.vacancyId}`).set({ lastVerifiedAt: Date.now() }, { merge: true }).catch(() => {});
+          if (seen.vacancyId) await bucket.db().doc(`vacancies/${seen.vacancyId}`).set({ lastVerifiedAt: Date.now(), ...(rolling && seen.status === 'active' ? { closingDate: rolling } : {}) }, { merge: true }).catch(() => {});
           st.unchanged++;
           continue;
         }
-        // Analyse with the AI in parallel (max 3 at once) while we keep fetching politely.
+        // Analyse with the AI in parallel (max AI_AT_ONCE per source) while we keep fetching politely.
         const job = (async () => {
           try {
             const analysis = await analyzeVacancy(base);
@@ -121,7 +144,7 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
         })();
         inflight.add(job);
         job.finally(() => inflight.delete(job));
-        if (inflight.size >= 3) await Promise.race(inflight);
+        if (inflight.size >= AI_AT_ONCE) await Promise.race(inflight);
       }
       await Promise.all(inflight);
       // Withdrawing emails users who are chasing the job, so only trust "no

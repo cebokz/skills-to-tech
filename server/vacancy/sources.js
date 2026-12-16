@@ -19,6 +19,20 @@
 const cheerio = require('cheerio');
 
 const abs = (base, href) => new URL(href, base).toString().split('#')[0];
+const pages = (first, n) => Array.from({ length: n }, (_, i) => (i ? `${first}/${i + 1}` : first));
+const safeJson = (t) => {
+  try {
+    return JSON.parse(t);
+  } catch {
+    return null;
+  }
+};
+// A job is in South Africa when its location says so (company boards list worldwide jobs).
+const SA = /south africa|johannesburg|cape town|durban|pretoria|sandton|centurion|stellenbosch|gauteng|western cape|kwazulu|gqeberha|port elizabeth|midrand|rosebank|bloemfontein/i;
+// Employers on Greenhouse / Ashby with South African jobs (checked 2026-12-16). Add more freely:
+// a board with no SA jobs costs one request a run.
+const GREENHOUSE = ['luno', 'offerzen', 'entersekt', 'elastic'];
+const ASHBY = ['ozow'];
 
 const SOURCES = [
   {
@@ -60,6 +74,79 @@ const SOURCES = [
     // Closed adverts still return 200 but drop their JobPosting JSON-LD. (The
     // "This job is expired" banner is in every page's template - not a signal.)
     missingPostingMeansClosed: true,
+  },
+  {
+    id: 'myjobmag',
+    name: 'MyJobMag South Africa',
+    kind: 'job board',
+    enabled: true,
+    note: 'robots.txt (2026-12-16): search URLs with ? are disallowed, so we read the plain "jobs by field" pages (allowed). Job pages carry JSON-LD JobPosting with validThrough. Includes government posts (SARS, Treasury, metros).',
+    // no keyword search (disallowed) - the field pages, newest first
+    listingUrls: () => [
+      ...pages('https://www.myjobmag.co.za/jobs-by-field/information-technology', 25),
+      ...pages('https://www.myjobmag.co.za/jobs-by-field/engineering', 4),
+      ...pages('https://www.myjobmag.co.za/jobs-by-field/banking', 3),
+      ...pages('https://www.myjobmag.co.za/jobs-by-field/sales-marketing', 3),
+    ],
+    parseListing(html, base) {
+      const $ = cheerio.load(html);
+      const urls = new Set();
+      $('a[href^="/job/"]').each((_, a) => urls.add(abs(base, $(a).attr('href').split('?')[0])));
+      return [...urls];
+    },
+    missingPostingMeansClosed: true,
+  },
+  {
+    id: 'company-greenhouse',
+    name: 'Company careers pages (Greenhouse)',
+    kind: 'employer',
+    enabled: true,
+    note: "Employers' own job boards through Greenhouse's public Job Board API (made for publishing jobs). South African locations only. No closing date: open until the employer takes it down, re-checked every run.",
+    listingUrls: () => GREENHOUSE.map((c) => `https://boards-api.greenhouse.io/v1/boards/${c}/jobs`),
+    parseListing(text, base) {
+      const board = base.split('/boards/')[1].split('/')[0];
+      const jobs = safeJson(text)?.jobs || [];
+      return jobs.filter((j) => SA.test(j.location?.name || '')).map((j) => `https://boards-api.greenhouse.io/v1/boards/${board}/jobs/${j.id}`);
+    },
+    extract(text, url) {
+      const j = safeJson(text);
+      if (!j?.title) return null;
+      const $ = cheerio.load(cheerio.load(`<x>${j.content || ''}</x>`)('x').text()); // content is HTML, escaped once
+      $('br').replaceWith('\n');
+      $('p,li,h1,h2,h3,h4,div').each((_, n) => $(n).append('\n'));
+      const loc = j.location?.name || '';
+      return {
+        url: j.absolute_url || url,
+        title: j.title,
+        employer: j.company_name || '',
+        identifier: String(j.id),
+        datePosted: (j.first_published || j.updated_at || '').slice(0, 10) || null,
+        validThrough: null,
+        employmentType: (j.metadata || []).find((m) => /type/i.test(m.name))?.value || '',
+        country: 'South Africa',
+        province: '',
+        city: SA.test(loc) && !/^south africa$/i.test(loc.trim()) ? loc.split(',')[0].trim() : '',
+        remoteType: /remote/i.test(loc) ? 'remote' : null,
+        salaryText: '',
+        industry: '',
+        description: $.text().replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, 12000),
+      };
+    },
+    openUntilRemoved: true,
+  },
+  {
+    id: 'company-ashby',
+    name: 'Company careers pages (Ashby)',
+    kind: 'employer',
+    enabled: true,
+    note: "Employers' own job boards through Ashby's public posting API. South African locations only. Job pages carry JSON-LD. No closing date: open until taken down, re-checked every run.",
+    listingUrls: () => ASHBY.map((c) => `https://api.ashbyhq.com/posting-api/job-board/${c}`),
+    parseListing(text) {
+      const jobs = safeJson(text)?.jobs || [];
+      return jobs.filter((j) => SA.test(`${j.location || ''} ${JSON.stringify(j.address || {})} ${JSON.stringify(j.secondaryLocations || [])}`)).map((j) => j.jobUrl);
+    },
+    missingPostingMeansClosed: true,
+    openUntilRemoved: true,
   },
   {
     id: 'pnet',

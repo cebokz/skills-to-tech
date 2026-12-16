@@ -25,6 +25,7 @@ const db = () => getFirestore();
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex');
 const norm = (s) => String(s || '').toLowerCase().replace(/\(pty\)|\bltd\b|\bpty\b|[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
 const today = () => new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10); // Africa/Johannesburg (UTC+2, no DST)
+const addDaysToToday = (n) => new Date(Date.now() + 2 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
 
 const urlRef = (url) => db().doc(`vacancyUrls/${sha(url)}`);
 
@@ -161,4 +162,4 @@ async function activeVacancies(minClosingDate) {
   return minClosingDate ? all.filter((v) => (v.closingDate || '') >= minClosingDate) : all;
 }
 
-module.exports = { db, sha, norm, today, urlRef, fingerprint, qualityCheck, canonicalKey, upsertVacancy, markWithdrawn, expireOld, bumpVersion, dbVersion, activeVacancies };
+module.exports = { db, sha, norm, today, addDaysToToday, urlRef, fingerprint, qualityCheck, canonicalKey, upsertVacancy, markWithdrawn, expireOld, bumpVersion, dbVersion, activeVacancies };

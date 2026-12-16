@@ -44,11 +44,13 @@ const REGION = 'us-central1'; // same region as the Firestore database (nam5)
 exports.s2tApi = onRequest({ region: REGION, timeoutSeconds: 540, memory: '1GiB', concurrency: 20, minInstances: 1 }, (req, res) => getApp()(req, res));
 
 exports.s2tDailyScrape = onSchedule(
-  { schedule: process.env.SCRAPE_SCHEDULE || '0 3 * * *', timeZone: 'Africa/Johannesburg', region: REGION, timeoutSeconds: 1800, memory: '1GiB' },
+  { schedule: process.env.SCRAPE_SCHEDULE || '0 3,9,15,21 * * *', timeZone: 'Africa/Johannesburg', region: REGION, timeoutSeconds: 1800, memory: '1GiB' },
   async () => {
     getApp(); // initialises Firebase Admin
-    // 24 of the 30 minutes for scraping; the rest for closed-job checks + daily alerts
-    await require('./vacancy/run').runScrape({ timeBudgetMs: 24 * 60e3, maxDetailsPerSource: 300 });
+    // 24 of the 30 minutes for scraping; the rest for closed-job checks + daily alerts.
+    // 4 runs a day (03:00, 09:00, 15:00, 21:00 SAST - owner 2026-12-16: "maximum jobs"): one
+    // nightly run only got through ~160 of ~440 adverts. Emails stay once a day (daily-alerts.js).
+    await require('./vacancy/run').runScrape({ timeBudgetMs: 24 * 60e3, maxDetailsPerSource: 600 });
   }
 );
 

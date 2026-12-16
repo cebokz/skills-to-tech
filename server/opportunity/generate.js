@@ -25,9 +25,15 @@ const { evaluate, rank, addDays } = require('./rank');
 const { checkResources } = require('./resources');
 
 const METHOD_VERSION = 'm4'; // m4 (2026-12-06): + starter-level hours to apply (applyReady) - old cached matches are redone
-const SHORTLIST = 40;
+// Jobs compared with each person (was 40 - owner 2026-12-16: "maximum output for jobs per person
+// from as many different places as possible"). Compared jobs are cached, so after the first list
+// only NEW jobs cost an AI comparison.
+const SHORTLIST = 90;
+const RELEVANT = 45; // the first 45 places go to the closest jobs; the rest are spread for variety
+const LIST_MAX = 150; // jobs kept on a list (was 50)
+const PER_EMPLOYER = 6; // most places one employer or recruiter can take in the 90
 // AI comparisons at the same time (was 4: 40 jobs = 10 slow waves, 3-7 minutes).
-const CONCURRENCY = Math.max(1, Number(process.env.MATCH_CONCURRENCY) || 12);
+const CONCURRENCY = Math.max(1, Number(process.env.MATCH_CONCURRENCY) || 20); // 90 jobs in ~5 waves, inside the 9-minute limit
 // first partial list after this many jobs, then at most every PARTIAL_EVERY_MS
 const FIRST_PARTIAL = 4;
 const PARTIAL_EVERY_MS = 6000;
@@ -180,7 +186,54 @@ function shortlist(vacancies, candidate, directions, keep = new Set()) {
     return { v, score: (keep.has(v.vacancyId) ? 1e6 : 0) + occ * 3 + overlap - (tooSenior ? 1000 : 0) };
   });
   scored.sort((a, b) => b.score - a.score || a.v.vacancyId.localeCompare(b.v.vacancyId));
-  return scored.slice(0, SHORTLIST).map((s) => s.v);
+  return pickVaried(scored).map((s) => s.v);
+}
+
+/**
+ * Variety (owner 2026-12-16: "show a variety", "from as many different places as possible"): the
+ * closest RELEVANT jobs first (and every job kept/In progress), then the other places go round
+ * the kinds of work, the job boards and the employers in turn - so one busy employer, board or
+ * kind of work can't fill the list. Jobs far too senior still come last.
+ */
+function pickVaried(scored) {
+  const out = [];
+  const taken = new Set();
+  const take = (s) => (out.push(s), taken.add(s.v.vacancyId));
+  const per = new Map(); // employer -> places taken; no employer/recruiter gets more than PER_EMPLOYER
+  const room = (s) => (per.get(s.v.employer || '') || 0) < PER_EMPLOYER;
+  const takeOne = (s) => (take(s), per.set(s.v.employer || '', (per.get(s.v.employer || '') || 0) + 1));
+  for (const s of scored) if (s.score >= 1e6 || (out.length < RELEVANT && s.score > -500 && room(s))) takeOne(s);
+  const groups = new Map(); // kind of work -> jobs, best first
+  for (const s of scored) {
+    if (taken.has(s.v.vacancyId) || s.score <= -500) continue;
+    const k = s.v.occupation || 'Other technology';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(s);
+  }
+  const board = (v) => (v.sourceIds || [])[0] || (v.sources || [])[0]?.sourceId || '';
+  const boards = (b) => out.filter((s) => board(s.v) === b).length;
+  const employers = (e) => out.filter((s) => (s.v.employer || '') === e).length;
+  // within a kind of work: prefer a board and an employer the list has less of
+  const nextOf = (list) => {
+    let best = 0;
+    const cost = (s) => boards(board(s.v)) + 2 * employers(s.v.employer || '');
+    for (let i = 1; i < Math.min(list.length, 8); i++) if (cost(list[i]) < cost(list[best])) best = i;
+    return list.splice(best, 1)[0];
+  };
+  while (out.length < SHORTLIST && groups.size) {
+    for (const [k, list] of groups) {
+      if (out.length >= SHORTLIST) break;
+      while (list.length && !room(list[0]) && list.some(room)) list.push(list.shift()); // full employer: later
+      if (!list.length || !list.some(room)) {
+        groups.delete(k);
+        continue;
+      }
+      const pick = nextOf(list);
+      if (room(pick)) takeOne(pick);
+    }
+  }
+  for (const s of scored) if (out.length < SHORTLIST && !taken.has(s.v.vacancyId)) take(s); // too senior, if room
+  return out;
 }
 
 async function pool(items, n, fn, onDone = () => {}) {
@@ -216,7 +269,7 @@ async function generateOpportunities(uid, { onStep = () => {} } = {}) {
   onStep('checking live vacancies');
   const today = bucket.today();
   const [allActive, dbVersion, resourceOk] = await Promise.all([bucket.activeVacancies(), bucket.dbVersion(), resourceStatus()]);
-  const vacancies = allActive.filter((v) => (v.closingDate || '') >= addDays(today, 14));
+  const vacancies = allActive.filter((v) => (v.closingDate || '') >= addDays(today, 2)); // was 14 (see rank.js MIN_DAYS_LEFT)
   // Jobs are only ever ADDED to a list (owner 2026-12-09): a job leaves it
   // only when it has closed, been taken down or expired - i.e. it is no
   // longer an active vacancy, or its closing date has passed. Jobs still
@@ -257,10 +310,10 @@ async function generateOpportunities(uid, { onStep = () => {} } = {}) {
       }
     });
     // Old jobs stay (fresh card if it was compared again and still fits);
-    // new jobs fill the list up to 50 - the cap never pushes an old job out.
+    // new jobs fill the list up to LIST_MAX - the cap never pushes an old job out.
     const freshIds = new Set(included.map((o) => o.vacancyId));
     const ranked = rank([...included, ...carried.filter((o) => !freshIds.has(o.vacancyId))]);
-    let room = Math.max(0, 50 - ranked.filter((o) => carriedIds.has(o.vacancyId)).length);
+    let room = Math.max(0, LIST_MAX - ranked.filter((o) => carriedIds.has(o.vacancyId)).length);
     const items = ranked.filter((o) => carriedIds.has(o.vacancyId) || room-- > 0);
     return { items, excluded, included: included.length };
   }
