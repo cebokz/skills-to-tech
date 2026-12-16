@@ -9,7 +9,8 @@
  *     closest one has a button. The line of light = must-haves they already have, of those asked for.
  *     No dashboard on top (owner 2026-12-14: "the top is just confusing").
  *   - Each card: title, employer, closing date, then ONE thing in plain words - what to learn, or
- *     where you stand ("You can apply now"). Six jobs, then "See all". Recruiter jobs are in the SAME list.
+ *     where you stand ("You can apply now"). EVERY job is listed, with the count on top (owner
+ *     2026-12-16: hiding all but 6 behind "See all" made jobs hard to find). Recruiter jobs are in the SAME list.
  *   - Every job opens as a 3-step path (app/(app)/path/[id].js): what you have -> learn ->
  *     apply (or tell the recruiter). Depth is one tap away, never all at once.
  *   - Every job shows its closing date and recommended courses; tapping a course opens it as a
@@ -49,7 +50,6 @@ const closes = (o) => {
   const d = o.daysRemaining;
   return `Closes ${date}${d == null ? '' : d === 0 ? ' · today' : d === 1 ? ' · 1 day left' : ` · ${d} days left`}`;
 };
-const SHOW = 6; // jobs before "See all"
 const who = (o) => (o.recruiter ? 'From a recruiter' : o.employer || '');
 /** Courses on a row only when they're needed; extras for a job you're ready for wait on its own page. */
 const showsCourses = (x) => x.st.key !== 'applied' && ['learn', 'unlock'].includes(coursesOf(x.o).kind) && coursesOf(x.o).names.length > 0;
@@ -91,7 +91,6 @@ export default function CalmJobs() {
   const [rejected, setRejected] = useState([]); // recruiter said no: told once, then gone
   const [course, setCourse] = useState(null); // the open hologram: { o, name, kind, on }
   const [touched, setTouched] = useState(() => new Set()); // added to just now: keep their place until you leave the tab
-  const [showAll, setShowAll] = useState(false); // "See all" opens in place, in the same calm rows
 
   useFocusEffect(
     useCallback(() => {
@@ -205,14 +204,16 @@ export default function CalmJobs() {
   return (
     <View>
       {notices}
-      {/* the quick answer: where you can apply today, and what's close */}
+      {/* the whole list, every time (owner 2026-12-16, in production: "I'm seeing less jobs and it's
+          harder to find jobs") - the count first, then the quick answer */}
+      <Text style={styles.count}>{`${all.length} ${all.length === 1 ? 'job' : 'jobs'} for you`}</Text>
       <Text style={styles.summary}>
         {readyN ? <Text style={styles.summaryStrong}>{`You can apply for ${readyN} ${readyN === 1 ? 'job' : 'jobs'} today.`}</Text> : <Text style={styles.summaryStrong}>No job is a sure thing yet.</Text>}
         {nearN ? ` ${nearN} more ${nearN === 1 ? 'is' : 'are'} 1 or 2 free courses away.` : ''}
       </Text>
       {/* one pane of glass per job, the closest first. The pane itself is the handle: touch it and it opens */}
       <View style={styles.list}>
-        {(showAll ? cards : cards.slice(0, SHOW)).map((x, i) => {
+        {cards.map((x, i) => {
           const top = isClosest(x);
           const p = planOf(x.o);
           const path = onPathNames(x.o, shortlist, chasing);
@@ -327,11 +328,6 @@ export default function CalmJobs() {
           );
         })}
       </View>
-      {cards.length > SHOW ? (
-        <Pressable onPress={() => (haptic.select(), setShowAll(!showAll))} style={styles.seeAll} accessibilityRole="button">
-          <Text style={styles.seeAllText}>{showAll ? 'Show fewer' : `See all ${all.length} jobs`}</Text>
-        </Pressable>
-      ) : null}
       {course ? (
         <CourseHolo
           key={`${course.o.vacancyId}-${course.name}`}
@@ -368,6 +364,7 @@ const styles = StyleSheet.create({
   rowSub: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 4 },
   close: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.muted },
   soon: { fontFamily: font.semibold, color: colors.text },
+  count: { fontFamily: font.semibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.4, color: colors.text, marginBottom: 2 },
   summary: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.muted, marginBottom: 14 },
   summaryStrong: { fontFamily: font.semibold, color: colors.text },
   stand: { fontFamily: font.medium, fontSize: 15, color: colors.text, marginTop: 12 },
@@ -384,6 +381,4 @@ const styles = StyleSheet.create({
   jobBtn: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(23,26,32,0.22)', marginTop: -2 },
   go: { marginTop: 14, minHeight: 48, borderRadius: radius.control, overflow: 'hidden', flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   goText: { fontFamily: font.semibold, fontSize: 15, color: '#fff' },
-  seeAll: { alignItems: 'center', paddingVertical: 16 },
-  seeAllText: { fontFamily: font.bold, fontSize: 14, color: colors.primary },
 });
