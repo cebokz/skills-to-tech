@@ -57,6 +57,10 @@ RULES (non-negotiable):
   is enough. Plan learning for the ONE that is easiest for THIS person - never combine them ("Power BI and Python" is wrong).
   If the person has no programming background, prefer a no-code tool (Excel, Power BI, Google Sheets) whenever the advert allows it.
 - Make each "missing" fit the person: start from what they already do (e.g. a stock controller learns Excel for stock reports).
+- Driver's licence, own transport, ID / citizenship / work permit, criminal record and similar personal facts: a CV rarely
+  mentions them, so silence is NOT a no. The CV shows it (e.g. "Code 8 licence", "own car") -> "direct" with that evidence.
+  The CV doesn't say -> "confirm" (the person is asked). "eligibility_unmet" ONLY when the CV clearly says they don't have it.
+  Mentioning other people's driving (e.g. "coordinated drivers") is not evidence either way.
 - Certifications (e.g. AZ-900, CompTIA A+): if the candidate does not hold it, use "eligibility_unmet" - they can study for it.
 - For each learnable requirement NOT satisfied (not_established / gap / partial / confirm), describe the SMALLEST sufficient learning
   needed to perform what THIS advert asks (minimum intervention) - e.g. "Python for spreadsheet automation (read files, process
@@ -150,6 +154,10 @@ async function matchVacancy(candidate, vacancy) {
     // Guard 2: non-learnable requirements never become learning gaps
     if (!req.learnable && (status === 'not_established' || status === 'gap')) status = 'confirm';
     if (req.learnable && status === 'eligibility_unmet') status = 'gap';
+    // Guard 3 (owner 2026-12-16): a personal fact like a driver's licence or own car is never ruled
+    // out because the CV is silent - the person is asked ("Yes, I have this") and the job stays.
+    // (A CV almost never says "I have no licence"; if they don't have it, they answer no when asked.)
+    if (req.kind === 'eligibility' && status === 'eligibility_unmet') status = 'confirm';
 
     let missing = null;
     if (req.learnable && !['direct', 'transferable'].includes(status) && l.missing && str(l.missing.name, 1)) {

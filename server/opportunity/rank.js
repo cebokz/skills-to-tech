@@ -57,6 +57,9 @@ function evaluate(vacancy, match, ctx) {
   const lines = match.lines
     .map((l) => ({ ...l, req: reqs.get(l.reqId) }))
     .filter((l) => l.req)
+    // A licence / own car / ID the CV is silent about is asked, never ruled out (owner 2026-12-16) -
+    // also for comparisons saved before that rule (opportunity/match.js Guard 3).
+    .map((l) => (l.req.kind === 'eligibility' && l.status === 'eligibility_unmet' ? { ...l, status: 'confirm' } : l))
     .map((l) => (confirmedByYou(l) ? { ...l, status: 'confirmed', explanation: 'You confirmed you have this.' } : l));
   const daysRemaining = daysBetween(ctx.today, vacancy.closingDate);
   // Only jobs closing today or tomorrow are left out (was: under 14 days - owner 2026-12-16 "don't
