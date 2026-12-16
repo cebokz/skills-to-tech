@@ -41,7 +41,8 @@ const REGION = 'us-central1'; // same region as the Firestore database (nam5)
 // minInstances 1: one server is always warm, so nobody waits for a cold
 // start (several seconds) - owner 2026-12-05 "latency is a serious issue".
 // Costs a small monthly fee for the idle instance; set 0 to save it.
-exports.s2tApi = onRequest({ region: REGION, timeoutSeconds: 540, memory: '1GiB', concurrency: 20, minInstances: 1 }, (req, res) => getApp()(req, res));
+// 2GiB (owner 2026-12-16 "get more computer if we need it"): a scanned PDF CV ran out of memory at 1GiB and crashed the server.
+exports.s2tApi = onRequest({ region: REGION, timeoutSeconds: 540, memory: '2GiB', concurrency: 20, minInstances: 1 }, (req, res) => getApp()(req, res));
 
 exports.s2tDailyScrape = onSchedule(
   { schedule: process.env.SCRAPE_SCHEDULE || '0 0,6,13,19 * * *', timeZone: 'Africa/Johannesburg', region: REGION, timeoutSeconds: 1800, memory: '1GiB' },
@@ -51,6 +52,13 @@ exports.s2tDailyScrape = onSchedule(
     // 4 runs a day at 00:00, 06:00, 13:00, 19:00 SAST - all in DeepSeek's half-price hours (peak is
     // 03:00-06:00 and 08:00-12:00 SAST on weekdays; owner 2026-12-16 "maximum jobs", "dirt cheap"). One
     // nightly run only got through ~160 of ~440 adverts. Emails stay once a day (daily-alerts.js).
+    // Low balance: don't scrape at all (the app keeps working; CV reading needs the credit more).
+    const MIN_BALANCE = Number(process.env.AI_MIN_BALANCE_USD) || 5;
+    const bal = await fetch('https://api.deepseek.com/user/balance', { headers: { Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}` } })
+      .then((r) => r.json())
+      .then((d) => Number(d.balance_infos?.find((b) => b.currency === 'USD')?.total_balance))
+      .catch(() => NaN);
+    if (bal < MIN_BALANCE) return console.warn(`[scrape] skipped: AI balance $${bal} is below $${MIN_BALANCE} - top up DeepSeek`);
     await require('./vacancy/run').runScrape({ timeBudgetMs: 24 * 60e3, maxDetailsPerSource: 600 });
   }
 );

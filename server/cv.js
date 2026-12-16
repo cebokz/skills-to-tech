@@ -31,7 +31,22 @@ async function publicCv(uid) {
 
 router.get('/', authed(async (req, res) => res.json({ cv: await publicCv(req.uid) })));
 
-router.get('/status', authed(async (req, res) => res.json({ job: await store.getJob(req.uid) })));
+// A reading with no progress for STALE_MS stopped (e.g. the server restarted mid-read): say so,
+// so the app stops waiting and the person can upload again (owner 2026-12-16: "taking far too long").
+const MAX_UPLOADS_A_DAY = 10;
+const STALE_MS = 5 * 60 * 1000; // a step (one AI call) can take 2-3 minutes; 5 with no progress = it stopped
+const isStale = (job) => job?.state === 'processing' && Date.now() - (job.updatedAt || 0) > STALE_MS;
+router.get(
+  '/status',
+  authed(async (req, res) => {
+    const job = await store.getJob(req.uid);
+    if (isStale(job)) {
+      await store.setJob(req.uid, { state: 'failed', step: 'failed', finishedAt: Date.now(), error: "Reading your CV stopped part-way. Please upload it again - if it's a scan or photo, a PDF saved from Word reads fastest." });
+      return res.json({ job: await store.getJob(req.uid) });
+    }
+    res.json({ job });
+  }),
+);
 
 /** Shared by both upload routes: validate, then start background processing. */
 async function startUpload(req, res, { buffer, fileName, mimeType }) {
@@ -52,10 +67,15 @@ async function startUpload(req, res, { buffer, fileName, mimeType }) {
     throw new HttpError(400, 'Please upload your CV as a PDF, Word document, text file or photo.');
   }
   const job = await store.getJob(req.uid);
-  if (job?.state === 'processing' && Date.now() - (job.updatedAt || 0) < 5 * 60 * 1000) {
+  if (job?.state === 'processing' && !isStale(job)) {
     throw new HttpError(409, 'Your CV is still being read. Please wait a moment.');
   }
-  await store.setJob(req.uid, { state: 'processing', step: 'uploaded', fileName, error: null });
+  // At most MAX_UPLOADS_A_DAY CV uploads a person a day: each one is read by the AI and rebuilds the
+  // job list, so uploading over and over burns credits (owner 2026-12-16).
+  const day = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+  const today = job?.uploadsDay === day ? job.uploadsToday || 0 : 0;
+  if (today >= MAX_UPLOADS_A_DAY) throw new HttpError(429, `You've uploaded your CV ${today} times today. Please try again tomorrow.`);
+  await store.setJob(req.uid, { state: 'processing', step: 'uploaded', fileName, error: null, uploadsDay: day, uploadsToday: today + 1 });
   // Laptop: run in the background; the app polls /cv/status.
   // Cloud: finish before replying (background work is paused after a reply there).
   if (process.env.K_SERVICE) await processCv(req.uid, { buffer, fileName, mimeType });

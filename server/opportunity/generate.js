@@ -253,7 +253,7 @@ async function pool(items, n, fn, onDone = () => {}) {
   return out;
 }
 
-async function generateOpportunities(uid, { onStep = () => {} } = {}) {
+async function generateOpportunities(uid, { onStep = () => {}, budget } = {}) {
   onStep('reading your baseline');
   const [profileDoc, baseline, userSnap] = await Promise.all([store.getProfile(uid), store.getBaseline(uid), userRef(uid).get()]);
   if (!baseline) throw Object.assign(new Error('Please upload your CV first.'), { userFacing: true });
@@ -369,7 +369,7 @@ async function generateOpportunities(uid, { onStep = () => {} } = {}) {
       const cacheId = `${v.vacancyId}_${v.version}_${baselineKey}_${METHOD_VERSION}`;
       const cached = await matchCol.doc(cacheId).get();
       if (cached.exists) return cached.data().match;
-      const match = await matchVacancy(candidate, v);
+      const match = await matchVacancy(candidate, v, { budget });
       await matchCol.doc(cacheId).set({ match, at: Date.now() });
       return match;
     },
@@ -452,7 +452,9 @@ async function runRefresh(uid) {
       lastProgress = Date.now();
       return set({ state: 'processing', step, checked: p.checked, total: p.total }).catch(() => {});
     };
-    const next = await generateOpportunities(uid, { onStep });
+    // Daily (background) rebuilds count against the job-feed AI budget; a person's own rebuild
+    // (new CV, settings) is never blocked - they are waiting for it (engine/ai.js).
+    const next = await generateOpportunities(uid, { onStep, budget: reason === 'daily' ? 'jobs' : 'user-jobs' });
     await set({ state: 'done', step: 'done' });
     // Daily rebuild: tell the user about jobs that weren't there yesterday.
     if (reason === 'daily')

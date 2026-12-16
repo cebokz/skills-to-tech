@@ -21,7 +21,15 @@ const pdfParse = require('pdf-parse/lib/pdf-parse.js'); // direct path: the pack
 
 class UnreadableError extends Error {}
 
-const MAX_OCR_PAGES = 4;
+const MAX_OCR_PAGES = 6; // scanned pages read with OCR (was 4: page 5 of a scanned CV was lost)
+// LIMITS (owner 2026-12-16: "if someone uploads a book, maliciously or by mistake, it will destroy
+// the server - cut it, a CV can't be more than 10 pages"). Checked BEFORE any heavy work.
+const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_PAGES = 10;
+const MAX_WORDS = 8000; // Word/text: ~10 dense pages
+const MAX_PIXELS = 50e6; // a photo bigger than 50 megapixels isn't a CV photo
+const tooLong = (what) =>
+  new UnreadableError(`That ${what} - a CV can be at most ${MAX_PAGES} pages. Most CVs are 2 to 4 pages: please upload a shorter version.`);
 const KIND = {
   '.docx': 'docx',
   '.pdf': 'pdf',
@@ -89,11 +97,15 @@ function looksReadable(text, minWords = 25) {
 }
 
 /** PDF text layer via Mozilla PDF.js, keeping line breaks. */
-async function pdfText(buffer) {
+async function pdfText(buffer, maxPages = MAX_PAGES) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), useSystemFonts: true, isEvalSupported: false }).promise;
+  if (doc.numPages > maxPages) {
+    await (doc.cleanup?.() ?? doc.destroy?.());
+    throw tooLong(`PDF has ${doc.numPages} pages`);
+  }
   const out = [];
-  for (let i = 1; i <= Math.min(doc.numPages, 20); i++) {
+  for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
     const { items } = await page.getTextContent();
     let line = '';
@@ -118,16 +130,24 @@ async function pdfText(buffer) {
 }
 
 let worker = null;
-async function ocr(image) {
+// ONE OCR at a time on a server: two scans read together doubled the memory (2026-12-16).
+let ocrQueue = Promise.resolve();
+function ocr(image) {
+  const run = ocrQueue.then(() => ocrNow(image));
+  ocrQueue = run.catch(() => {});
+  return run;
+}
+async function ocrNow(image) {
   if (!worker) {
     const { createWorker } = require('tesseract.js');
     worker = await createWorker('eng', 1, { cachePath: require('os').tmpdir() });
   }
   // Grayscale + normalise + upscale small images: much better OCR.
   const meta = await sharp(image).metadata();
+  if ((meta.width || 0) * (meta.height || 0) > MAX_PIXELS) throw new UnreadableError('That image is far too large to be a CV photo. Please upload a normal phone photo, a PDF or a Word file.');
   const prepared = await sharp(image)
     .rotate()
-    .resize({ width: Math.max(meta.width || 0, 1800), withoutEnlargement: false })
+    .resize({ width: Math.min(Math.max(meta.width || 0, 1800), 2400), withoutEnlargement: false }) // 1800-2400 px wide: readable, bounded memory
     .grayscale()
     .normalise()
     .png()
@@ -144,6 +164,7 @@ async function ocr(image) {
 async function extractText(buffer, fileName, mimeType, { minWords = 25, minChars = 120 } = {}) {
   const kind = kindOf(fileName, mimeType);
   if (!kind) throw new UnreadableError('Please upload your CV as a PDF, Word document, text file or a photo.');
+  if (buffer.length > MAX_BYTES) throw new UnreadableError('That file is over 10 MB. A CV is usually well under 2 MB - please upload a smaller copy.');
 
   let text = '';
   let method = kind;
@@ -161,12 +182,15 @@ async function extractText(buffer, fileName, mimeType, { minWords = 25, minChars
     try {
       ({ text, pages } = await pdfText(buffer));
     } catch (e) {
+      if (e instanceof UnreadableError) throw e; // too many pages: refuse, don't try the heavier reader
       console.warn('pdf.js could not read the PDF:', e.message);
       try {
         const parsed = await pdfParse(buffer); // older engine as a fallback
+        if (parsed.numpages > MAX_PAGES) throw tooLong(`PDF has ${parsed.numpages} pages`);
         text = parsed.text || '';
         pages = parsed.numpages;
-      } catch {
+      } catch (e2) {
+        if (e2 instanceof UnreadableError) throw e2;
         throw new UnreadableError("We couldn't open that PDF. Please check the file and try again.");
       }
     }
@@ -174,12 +198,13 @@ async function extractText(buffer, fileName, mimeType, { minWords = 25, minChars
       // Probably a scanned PDF: render pages and OCR them.
       method = 'pdf-ocr';
       const { pdfToPng } = require('pdf-to-png-converter');
-      const imgs = await pdfToPng(buffer, {
-        viewportScale: 2,
-        pagesToProcess: Array.from({ length: Math.min(pages || MAX_OCR_PAGES, MAX_OCR_PAGES) }, (_, i) => i + 1),
-      });
+      // ONE page image at a time, at 1.5x (was all pages at 2x at once: a scanned 1.2 MB PDF
+      // took the server past its memory limit and crashed it, 2026-12-16).
       const parts = [];
-      for (const img of imgs) parts.push((await ocr(img.content)).text);
+      for (let page = 1; page <= Math.min(pages || MAX_OCR_PAGES, MAX_OCR_PAGES); page++) {
+        const [img] = await pdfToPng(buffer, { viewportScale: 1.5, pagesToProcess: [page] });
+        if (img?.content) parts.push((await ocr(img.content)).text);
+      }
       text = parts.join('\n');
     }
   } else if (kind === 'image') {
@@ -197,6 +222,8 @@ async function extractText(buffer, fileName, mimeType, { minWords = 25, minChars
   }
 
   text = clean(text);
+  const words = (text.match(/\S+/g) || []).length;
+  if (words > MAX_WORDS) throw tooLong(`document is about ${Math.round(words / 500)} pages long (${words} words)`);
   if (text.length < minChars || !looksReadable(text, minWords)) {
     throw new UnreadableError(
       "We couldn't reliably read your CV, so we haven't guessed. Please upload a clearer copy - a Word or text-based PDF works best."

@@ -76,7 +76,7 @@ function quoted(quote, haystack) {
 
 async function analyzeVacancy(base) {
   const advert = `TITLE: ${base.title}\nEMPLOYER: ${base.employer}\nLOCATION: ${[base.city, base.province, base.country].filter(Boolean).join(', ')}\n\n${base.description}`;
-  const out = await chatJson(SYSTEM, `<advert>\n${advert}\n</advert>`, { maxTokens: 4000 });
+  const out = await chatJson(SYSTEM, `<advert>\n${advert}\n</advert>`, { maxTokens: 4000, budget: 'jobs' });
   const hay = norm(advert);
   const str = (v, n = 200) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 

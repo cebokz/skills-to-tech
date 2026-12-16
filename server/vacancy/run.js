@@ -22,6 +22,7 @@ const { politeFetch, BlockedError } = require('./http');
 const { extractPosting } = require('./extract');
 const { analyzeVacancy } = require('./analyze');
 const bucket = require('./bucket');
+const ai = require('../engine/ai');
 
 const OPEN_DAYS = 21; // a company-careers job with no closing date counts as closing this many days after we last saw it
 const AI_AT_ONCE = 6; // adverts read by the AI at the same time, per source (was 3: only ~160 of ~440 got read a night)
@@ -92,6 +93,10 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
       let parsed = 0;
       for (const [url, seen] of known.slice(0, maxDetailsPerSource)) {
         if (outOfTime()) break;
+        if (!(await ai.jobBudgetLeft())) {
+          st.errors.push(`stopped: today's job-feed AI budget ($${ai.DAILY_CAP}) is used up - continues tomorrow`);
+          break;
+        }
         let res;
         try {
           res = await politeFetch(url);

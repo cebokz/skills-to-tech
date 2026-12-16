@@ -136,9 +136,10 @@ function describeVacancy(v) {
   ].join('\n');
 }
 
-async function matchVacancy(candidate, vacancy) {
+async function matchVacancy(candidate, vacancy, { budget = 'user-jobs' } = {}) {
   const out = await chatJson(SYSTEM, `<candidate>\n${describeCandidate(candidate)}\n</candidate>\n\n<vacancy>\n${describeVacancy(vacancy)}\n</vacancy>`, {
     maxTokens: 6000,
+    budget,
   });
   const validIds = new Set(candidate.allIds);
   const resIds = new Set(RESOURCES.map((r) => r.id));

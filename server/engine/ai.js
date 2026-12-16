@@ -13,6 +13,45 @@
 const URL = 'https://api.deepseek.com/chat/completions';
 
 class AiUnavailableError extends Error {}
+/** The job feed's daily AI budget is used up (see budget below). */
+class AiBudgetError extends AiUnavailableError {}
+
+/**
+ * SPENDING GUARD (owner 2026-12-16, after $2 went in 15 minutes: "make sure that doesn't happen
+ * again"). Every reply's real token use is priced (DeepSeek Flash PEAK prices, so we over- not
+ * under-count) and added to aiSpend/{SAST day}. Background JOB-FEED work (reading adverts,
+ * comparing jobs: chatJson(..., { budget: 'jobs' })) stops for the day once that day's spend
+ * passes AI_DAILY_CAP_USD; people keep the lists they have. CV reading and other things a person
+ * is waiting for are never stopped. Normal day: ~$0.10-0.30.
+ */
+const DAILY_CAP = Number(process.env.AI_DAILY_CAP_USD) || 1;
+const PRICE = { miss: 0.3, hit: 0.006, out: 1.2 }; // USD per 1M tokens, Flash peak (api-docs.deepseek.com, 2026-12-16)
+const sastDay = () => new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+let spend = { day: '', usd: 0, at: 0 };
+const spendRef = (day) => require('firebase-admin/firestore').getFirestore().doc(`aiSpend/${day}`);
+const usdOf = (u) =>
+  ((u?.prompt_cache_miss_tokens ?? u?.prompt_tokens ?? 0) * PRICE.miss + (u?.prompt_cache_hit_tokens || 0) * PRICE.hit + (u?.completion_tokens || 0) * PRICE.out) / 1e6;
+async function record(usage, budget) {
+  const usd = usdOf(usage);
+  if (!usd) return;
+  const day = sastDay();
+  if (spend.day !== day) spend = { day, usd: 0, at: 0 };
+  spend.usd += usd;
+  const { FieldValue } = require('firebase-admin/firestore');
+  await spendRef(day)
+    .set({ usd: FieldValue.increment(usd), [`by.${budget || 'other'}`]: FieldValue.increment(usd), calls: FieldValue.increment(1) }, { merge: true })
+    .catch(() => {});
+}
+/** Today's spend so far (all servers together; read from the database at most every 20 s). */
+async function spentToday() {
+  const day = sastDay();
+  if (spend.day !== day || Date.now() - spend.at > 20000) {
+    const usd = (await spendRef(day).get().catch(() => null))?.get('usd') || 0;
+    spend = { day, usd: Math.max(usd, spend.day === day ? spend.usd : 0), at: Date.now() };
+  }
+  return spend.usd;
+}
+const jobBudgetLeft = async () => (await spentToday()) < DAILY_CAP;
 
 /**
  * Repairs JSON that was cut off mid-way: walks the text, remembers the last
@@ -50,8 +89,11 @@ function salvageJson(text) {
   }
 }
 
-async function chatJson(system, user, { maxTokens = 8000, timeoutMs = 150000 } = {}) {
+async function chatJson(system, user, { maxTokens = 8000, timeoutMs = 150000, budget } = {}) {
   if (!process.env.DEEPSEEK_API_KEY) throw new AiUnavailableError('AI key missing');
+  if (budget === 'jobs' && !(await jobBudgetLeft())) throw new AiBudgetError(`job-feed AI budget for today ($${DAILY_CAP}) is used up`);
+  // a person's own job-list rebuilds: only a hard stop at 4x the cap (e.g. the same CV uploaded over and over)
+  if (budget === 'user-jobs' && (await spentToday()) >= DAILY_CAP * 4) throw new AiBudgetError(`AI spend today passed $${DAILY_CAP * 4}`);
   // DeepSeek's JSON mode requires the word "json" in the prompt.
   if (!/json/i.test(system)) system += ' Respond with JSON only.';
   let lastErr;
@@ -77,6 +119,7 @@ async function chatJson(system, user, { maxTokens = 8000, timeoutMs = 150000 } =
       if (res.status >= 500 || res.status === 429) throw new Error(`DeepSeek ${res.status}`);
       if (!res.ok) throw new AiUnavailableError(`DeepSeek ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const data = await res.json();
+      await record(data.usage, budget);
       const choice = data.choices[0];
       const content = choice.message.content || '';
       try {
@@ -97,4 +140,4 @@ async function chatJson(system, user, { maxTokens = 8000, timeoutMs = 150000 } =
   throw new AiUnavailableError(lastErr?.message || 'AI request failed');
 }
 
-module.exports = { chatJson, salvageJson, AiUnavailableError, model: () => process.env.DEEPSEEK_MODEL || 'deepseek-chat' };
+module.exports = { chatJson, salvageJson, AiUnavailableError, AiBudgetError, jobBudgetLeft, spentToday, DAILY_CAP, model: () => process.env.DEEPSEEK_MODEL || 'deepseek-chat' };
