@@ -83,10 +83,8 @@ const SOURCES = [
     note: 'robots.txt (2026-12-16): search URLs with ? are disallowed, so we read the plain "jobs by field" pages (allowed). Job pages carry JSON-LD JobPosting with validThrough. Includes government posts (SARS, Treasury, metros).',
     // no keyword search (disallowed) - the field pages, newest first
     listingUrls: () => [
+      // IT only: other fields were mostly non-tech adverts - an AI read paid for, then thrown away
       ...pages('https://www.myjobmag.co.za/jobs-by-field/information-technology', 25),
-      ...pages('https://www.myjobmag.co.za/jobs-by-field/engineering', 4),
-      ...pages('https://www.myjobmag.co.za/jobs-by-field/banking', 3),
-      ...pages('https://www.myjobmag.co.za/jobs-by-field/sales-marketing', 3),
     ],
     parseListing(html, base) {
       const $ = cheerio.load(html);

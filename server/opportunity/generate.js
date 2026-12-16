@@ -232,7 +232,9 @@ function pickVaried(scored) {
       if (room(pick)) takeOne(pick);
     }
   }
-  for (const s of scored) if (out.length < SHORTLIST && !taken.has(s.v.vacancyId)) take(s); // too senior, if room
+  // Far too senior: almost always "not a match", and the costliest comparison. Only compared when
+  // the list would otherwise be short (cost, owner 2026-12-16: "dirt cheap without losing effectiveness").
+  for (const s of scored) if (out.length < RELEVANT && !taken.has(s.v.vacancyId)) take(s);
   return out;
 }
 

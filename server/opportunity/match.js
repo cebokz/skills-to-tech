@@ -81,7 +81,9 @@ Return:
    "missing":null | {"name":"","complexity":"simple|moderate|complex","needsComputer":true,
      "hours":{"low":0,"expected":0,"high":0},"applyReady":{"low":0,"expected":0,"high":0},"breakdown":{"instruction":0,"practice":0,"capstone":0,"assessment":0},
      "prerequisites":[{"name":"","hours":{"low":0,"expected":0,"high":0}}],"resourceIds":[]}}]}
-Give exactly one line per requirement id.`;
+Give exactly one line per requirement id.
+OUT OF REACH: if ANY [mandatory] requirement that is NOT a certification is "eligibility_unmet", the job is out of reach - then
+give every line "missing": null, "limitation": "", and an explanation of at most 10 words (still one line per requirement).`;
 
 const keyOf = (s) =>
   String(s || '')
