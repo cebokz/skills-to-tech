@@ -1,5 +1,12 @@
 /**
- * The phone side of the share poster. The poster is drawn by OUR SERVER (server/share-poster.js, the
+ * TWO SEPARATE CODES, ON PURPOSE (owner 2026-12-16: "keep it as 2 separate codes - they are similar
+ * but different, and so be it"):
+ *   iPhone   renderPoster.ios.js  draws it ON THE PHONE with Skia (drawPoster.js), store badges at the bottom
+ *   Android  renderPoster.js      (this file) downloads it FROM THE SERVER, website line at the bottom
+ * Skia is kept out of Android (react-native.config.js + package.json expo.autolinking.android.exclude):
+ * its native code pushed the Android build past the EAS 45-minute limit three times.
+ *
+ * The phone side of the share poster (Android, and anything not iPhone). The poster is drawn by OUR SERVER (server/share-poster.js, the
  * same brand poster the link previews use) and downloaded here as a 1080 x 1920 JPEG; the preview,
  * "Share the poster" and saving all use THIS file, so what you see is exactly what is sent.
  *
