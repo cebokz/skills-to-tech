@@ -32,6 +32,13 @@ const SA = /south africa|johannesburg|cape town|durban|pretoria|sandton|centurio
 // Employers on Greenhouse / Ashby with South African jobs (checked 2026-12-16). Add more freely:
 // a board with no SA jobs costs one request a run.
 const GREENHOUSE = ['luno', 'offerzen', 'entersekt', 'elastic'];
+// MyJobMag fields outside IT where tech skills give an edge (slugs from its sitemap, 2026-12-16)
+const WIDE_FIELDS = [
+  'accounting-audit', 'banking', 'insurance', 'risk-compliance', 'research-data-analysis', 'research', 'science',
+  'pharmaceutical', 'medical', 'engineering', 'manufacturing', 'logistics', 'procurement-store-keeping', 'human-resources',
+  'legal', 'consultancy', 'project-management', 'product-management', 'marketing-communication', 'agriculture',
+  'safety-and-environment-hse', 'graduate-jobs', 'strategic-top-management',
+];
 const ASHBY = ['ozow'];
 
 const SOURCES = [
@@ -93,6 +100,25 @@ const SOURCES = [
       return [...urls];
     },
     missingPostingMeansClosed: true,
+  },
+  {
+    // owner 2026-12-16: jobs OUTSIDE IT where a tech skill is asked for or is a plus (an accountant
+    // + SQL, an investigator + Python, "data analyst with 13 years in food science"). Same site,
+    // other fields; politeFetch makes both MyJobMag scrapers share one request every 3s.
+    id: 'myjobmag-wide',
+    name: 'MyJobMag South Africa (other fields, tech skills)',
+    kind: 'job board',
+    enabled: true,
+    note: 'The professional "jobs by field" pages outside IT (allowed by robots.txt). Only adverts that name a specific tech skill (SQL, Python, advanced Excel, Power BI...) get an AI read - the rest are noted as not-tech for free.',
+    listingUrls: () => WIDE_FIELDS.flatMap((f) => pages(`https://www.myjobmag.co.za/jobs-by-field/${f}`, 3)),
+    parseListing(html, base) {
+      const $ = cheerio.load(html);
+      const urls = new Set();
+      $('a[href^="/job/"]').each((_, a) => urls.add(abs(base, $(a).attr('href').split('?')[0])));
+      return [...urls];
+    },
+    missingPostingMeansClosed: true,
+    needsTechWords: true, // free check before the AI read (vacancy/run.js TECH_WORDS)
   },
   {
     id: 'company-greenhouse',
@@ -229,6 +255,19 @@ const KEYWORDS = [
   'cad technician',
   'maintenance planner',
   'scada',
+  // tech skills inside OTHER jobs (owner 2026-12-16: an accountant + SQL, an investigator + Python,
+  // a food scientist moving into data) - the advert names the skill, so it's an edge to learn
+  'advanced excel',
+  'vba',
+  'power query',
+  'tableau',
+  'sas',
+  'spss',
+  'alteryx',
+  'actuarial analyst',
+  'financial analyst',
+  'fraud analyst',
+  'research analyst',
 ];
 
 module.exports = { SOURCES, KEYWORDS };

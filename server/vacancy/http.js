@@ -46,9 +46,11 @@ async function politeFetch(url, { rateMs = 3000, retries = 2, timeoutMs = 30000 
   if (!(await isAllowed(url))) throw new BlockedError(`robots.txt disallows ${url}`);
   const host = new URL(url).host;
   for (let attempt = 0; ; attempt++) {
-    const since = Date.now() - (lastHit.get(host) || 0);
-    if (since < rateMs) await wait(rateMs - since);
-    lastHit.set(host, Date.now());
+    // book the next free slot for this host BEFORE waiting, so two scrapers on the same website
+    // (myjobmag + myjobmag-wide run at the same time) still take turns, one request every rateMs
+    const slot = Math.max(Date.now(), (lastHit.get(host) || 0) + rateMs);
+    lastHit.set(host, slot);
+    if (slot > Date.now()) await wait(slot - Date.now());
     try {
       const res = await fetch(url, {
         headers: { 'User-Agent': BOT_UA, Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'en-ZA,en;q=0.9' },

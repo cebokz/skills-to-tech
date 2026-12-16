@@ -21,6 +21,9 @@ const { SOURCES, KEYWORDS } = require('./sources');
 const { politeFetch, BlockedError } = require('./http');
 const { extractPosting } = require('./extract');
 const { analyzeVacancy } = require('./analyze');
+// A specific tech skill named in an advert (free check before the AI read on wide sources). Plain
+// "MS Office" / "computer literate" / "Excel" alone don't count; "advanced Excel", pivot tables, macros do.
+const TECH_WORDS = /\b(sql|python|vba|macros?|scripting|power ?bi|tableau|qlik|alteryx|spss|stata|sas\b|r programming|power query|pivot ?tables?|advanced (ms )?excel|excel \(advanced\)|data analy[sz](is|t|e|ing)|data science|machine learning|gis|arcgis|qgis|autocad|cad\b|solidworks|revit|sap\b|erp|crm system|salesforce|javascript|java\b|c#|\.net|matlab|labview|lims|automation|dashboards?|database|programming|coding|software development|cyber ?security|it audit)/i;
 const bucket = require('./bucket');
 const ai = require('../engine/ai');
 
@@ -93,6 +96,11 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
       let parsed = 0;
       for (const [url, seen] of known.slice(0, maxDetailsPerSource)) {
         if (outOfTime()) break;
+        // a not-tech advert checked in the last week: it won't have changed - spend the time on new ones
+        if (seen?.status === 'not_tech' && Date.now() - (seen.lastFetchedAt || 0) < 7 * 864e5) {
+          st.unchanged++;
+          continue;
+        }
         if (!(await ai.jobBudgetLeft())) {
           st.errors.push(`stopped: today's job-feed AI budget ($${ai.DAILY_CAP}) is used up - continues tomorrow`);
           break;
@@ -130,6 +138,15 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
           await bucket.urlRef(url).set({ lastSeenAt: Date.now(), lastFetchedAt: Date.now() }, { merge: true });
           if (seen.vacancyId) await bucket.db().doc(`vacancies/${seen.vacancyId}`).set({ lastVerifiedAt: Date.now(), ...(rolling && seen.status === 'active' ? { closingDate: rolling } : {}) }, { merge: true }).catch(() => {});
           st.unchanged++;
+          continue;
+        }
+        // Wide sources (accounting, engineering, science...): only an advert that NAMES a tech skill is
+        // worth an AI read (owner 2026-12-16: non-tech jobs where SQL/Python/advanced Excel gives an edge).
+        // The rest is remembered as not-tech for free, so it isn't fetched-and-judged again unless it changes.
+        if (source.needsTechWords && !TECH_WORDS.test(`${base.title}\n${base.description || ''}`)) {
+          await bucket.urlRef(url).set({ url, sourceId: source.id, vacancyId: seen?.vacancyId || null, fingerprint: fp, status: 'not_tech', lastSeenAt: Date.now(), lastFetchedAt: Date.now() });
+          st.notTech++;
+          st.skippedNoTechWords = (st.skippedNoTechWords || 0) + 1;
           continue;
         }
         // Analyse with the AI in parallel (max AI_AT_ONCE per source) while we keep fetching politely.
@@ -198,4 +215,4 @@ async function runScrape({ timeBudgetMs = 25 * 60e3, maxDetailsPerSource = 120, 
   return summary;
 }
 
-module.exports = { runScrape };
+module.exports = { runScrape, TECH_WORDS };

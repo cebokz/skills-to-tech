@@ -91,7 +91,34 @@ function buildCandidate(profile, baseline) {
         .split(/[^a-z0-9+#]+/)
         .filter((w) => w.length > 2),
     ),
+    // the person's FIELD (job titles + qualifications): "food", "science", "accountant", "forensic"...
+    fieldWords: new Set(
+      [...work.map((w) => w.title), ...(profile?.education || []).map((e) => e.qualification)]
+        .join(' ')
+        .toLowerCase()
+        .split(/[^a-z0-9+#]+/)
+        .filter((w) => w.length > 3 && !GENERIC.has(w)),
+    ),
   };
+}
+// words that say nothing about a person's field
+const GENERIC = new Set(['senior', 'junior', 'manager', 'management', 'assistant', 'officer', 'head', 'lead', 'leader', 'intern', 'internship', 'trainee', 'graduate', 'specialist', 'consultant', 'coordinator', 'supervisor', 'administrator', 'associate', 'executive', 'director', 'team', 'general', 'national', 'certificate', 'diploma', 'degree', 'bachelor', 'bachelors', 'honours', 'master', 'masters', 'matric', 'grade', 'higher', 'advanced', 'studies', 'with', 'and', 'the', 'contract', 'part', 'time', 'full', 'acting', 'chief', 'principal', 'staff', 'member', 'worker', 'level', 'various', 'freelance', 'self', 'employed']);
+
+/**
+ * Your field is what they ask for (owner 2026-12-16): "a data analyst with 13 years in food science"
+ * for a food scientist, "an accountant - SQL an advantage" for an accountant. Points when the job's
+ * title, experience or qualification asks for the person's own field.
+ */
+function fieldFit(v, candidate) {
+  if (!candidate.fieldWords?.size) return 0;
+  const asked = `${v.title} ${v.requirements
+    .filter((r) => r.kind === 'experience' || r.kind === 'qualification')
+    .map((r) => r.text)
+    .join(' ')}`
+    .toLowerCase()
+    .split(/[^a-z0-9+#]+/);
+  const hits = new Set(asked.filter((w) => candidate.fieldWords.has(w))).size;
+  return Math.min(hits, 3) * 4; // up to 12 - more than an occupation step, less than the top direction
 }
 
 /** Adjacent occupations for this person (directions only). */
@@ -183,7 +210,7 @@ function shortlist(vacancies, candidate, directions, keep = new Set()) {
     const overlap = new Set(words.filter((w) => candidate.words.has(w))).size;
     const occ = occRank.has(v.occupation) ? 10 - occRank.get(v.occupation) : 0;
     const tooSenior = years !== null && requiredYears(v) > years + 2;
-    return { v, score: (keep.has(v.vacancyId) ? 1e6 : 0) + occ * 3 + overlap - (tooSenior ? 1000 : 0) };
+    return { v, score: (keep.has(v.vacancyId) ? 1e6 : 0) + occ * 3 + overlap + fieldFit(v, candidate) - (tooSenior ? 1000 : 0) };
   });
   scored.sort((a, b) => b.score - a.score || a.v.vacancyId.localeCompare(b.v.vacancyId));
   return pickVaried(scored).map((s) => s.v);

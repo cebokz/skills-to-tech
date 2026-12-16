@@ -92,6 +92,8 @@ async function upsertVacancy({ source, base, analysis, fp }) {
     industry: analysis.industry,
     occupation: analysis.occupation,
     techReason: analysis.techReason,
+    techEdge: !!analysis.techEdge, // a non-tech job that names a tech skill (accountant + SQL)
+    edgeSkills: analysis.edgeSkills || [],
     location: { country: 'South Africa', province: analysis.province || base.province, city: analysis.city || base.city },
     workMode: base.remoteType || analysis.workMode,
     employmentType: base.employmentType,
