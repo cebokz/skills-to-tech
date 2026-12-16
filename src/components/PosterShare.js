@@ -86,7 +86,7 @@ export function PosterShareHost() {
       const caption = captionOf(p);
       if (caption) await Clipboard.setStringAsync(caption).then(() => setCopied(true)).catch(() => {});
       haptic.success?.();
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share the poster' });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: 'Share the poster' });
       else await Share.share({ url: uri, message: p.message });
     } catch {
       // closed the share sheet - nothing to do

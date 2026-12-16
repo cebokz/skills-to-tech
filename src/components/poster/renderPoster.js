@@ -1,39 +1,46 @@
 /**
- * The phone side of the share poster: loads the permanent artwork and the brand fonts ONCE, draws the
- * poster with drawPoster (a fixed 1080 x 1920 canvas, @shopify/react-native-skia - in Expo Go) and
- * saves it as a PNG in the cache. The preview, "Share the poster" and saving all use THIS file, so what
- * you see is exactly what is sent (owner 2026-12-15: "fix the social sharing image renderer").
+ * The phone side of the share poster. The poster is drawn by OUR SERVER (server/share-poster.js, the
+ * same brand poster the link previews use) and downloaded here as a 1080 x 1920 JPEG; the preview,
+ * "Share the poster" and saving all use THIS file, so what you see is exactly what is sent.
  *
- *   const uri = await renderPoster({ tag, title, sub, key, details, cta, host })
+ * Why the server (owner 2026-12-16, store release 1.1.0): drawing it on the phone needed Skia, whose
+ * native code made the Android store build too big for the build machines. The server draws the words
+ * only from its own data (job, free certificate, first name), so a poster can't be faked.
+ *
+ *   const uri = await renderPoster({ message })   // the share link is the last link in `message`
+ *
+ * Link -> picture (server/share-routes.js, server/share-pages.js; ?size=tall = a whole phone screen):
+ *   /j/:id              -> /j/:id/image?size=tall
+ *   /p/cert/:id         -> /p/cert/:id/image?size=tall
+ *   /p/certs            -> /p/certs/image?size=tall
+ *   /p/compete?n=Name   -> /p/compete/image?n=Name&size=tall
  */
-import { Skia, loadData } from '@shopify/react-native-skia';
 import { File, Paths } from 'expo-file-system';
-import { drawPoster } from './drawPoster';
 
-const POSTER = require('../../../assets/brand/poster.jpg');
-const BADGES = { apple: require('../../../assets/brand/badge-app-store.png'), google: require('../../../assets/brand/badge-google-play.png') };
-const FONTS = {
-  extrabold: require('@expo-google-fonts/plus-jakarta-sans/800ExtraBold/PlusJakartaSans_800ExtraBold.ttf'),
-  bold: require('@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf'),
-  medium: require('@expo-google-fonts/plus-jakarta-sans/500Medium/PlusJakartaSans_500Medium.ttf'),
-};
+const linkIn = (m) => (String(m || '').match(/https?:\/\/\S+/g) || []).pop() || '';
 
-let assets = null; // { background, fonts } - loaded on first use, then kept
-async function load() {
-  if (assets) return assets;
-  const face = (m) => loadData(m, (d) => Skia.Typeface.MakeFreeTypeFaceFromData(d));
-  const img = (m) => loadData(m, (d) => Skia.Image.MakeImageFromEncoded(d));
-  const [background, extrabold, bold, medium, apple, google] = await Promise.all([img(POSTER), face(FONTS.extrabold), face(FONTS.bold), face(FONTS.medium), img(BADGES.apple), img(BADGES.google)]);
-  if (!background || !extrabold || !bold || !medium) throw new Error('The poster could not be made just now.');
-  // no badges (should not happen) -> the poster falls back to the site line
-  assets = { background, fonts: { extrabold, bold, medium }, badges: apple && google ? { apple, google } : null };
-  return assets;
+/** The tall poster picture for a share link, or '' if the link isn't one of ours. */
+export function posterUrlFor(link) {
+  let u;
+  try {
+    u = new URL(link);
+  } catch {
+    return '';
+  }
+  const path = u.pathname.replace(/\/+$/, '');
+  if (!/^\/(j\/[^/]+|p\/cert\/[^/]+|p\/certs|p\/compete)$/.test(path)) return '';
+  const q = new URLSearchParams();
+  const n = u.searchParams.get('n');
+  if (path === '/p/compete' && n) q.set('n', n);
+  q.set('size', 'tall');
+  return `${u.origin}${path}/image?${q.toString()}`;
 }
 
 export async function renderPoster(p) {
-  const png = drawPoster(Skia, await load(), p);
-  const file = new File(Paths.cache, `skillstotech-poster-${Date.now()}.png`);
-  file.create({ overwrite: true });
-  await file.write(png);
-  return file.uri;
+  const url = posterUrlFor(linkIn(p?.message));
+  if (!url) throw new Error('The poster could not be made just now.');
+  const file = new File(Paths.cache, `skillstotech-poster-${Date.now()}.jpg`);
+  const got = await File.downloadFileAsync(url, file);
+  if (!got?.exists || !got.size) throw new Error('The poster could not be made just now. Check your internet and try again.');
+  return got.uri;
 }
