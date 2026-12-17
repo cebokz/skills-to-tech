@@ -85,6 +85,8 @@ const RESOURCES = [
   { id: 'k8s-tutorials', title: 'Kubernetes tutorials', provider: 'kubernetes.io', url: 'https://kubernetes.io/docs/tutorials/', topics: ['kubernetes', 'containers', 'devops'], cost: 'free', needsComputer: true, mobileFriendly: false, needsAccount: false },
   { id: 'w3-python', title: 'Python tutorial', provider: 'W3Schools', url: 'https://www.w3schools.com/python/', topics: ['python'], cost: 'free', needsComputer: false, mobileFriendly: true, needsAccount: false },
   { id: 'w3-sql', title: 'SQL tutorial', provider: 'W3Schools', url: 'https://www.w3schools.com/sql/', topics: ['sql'], cost: 'free', needsComputer: false, mobileFriendly: true, needsAccount: false },
+  // Engineering design / CAD (added 2026-12-17)
+  { id: 'onshape-cad-basics', title: 'CAD Basics', provider: 'Onshape (PTC)', url: 'https://learn.onshape.com/learning-paths/cad-basics', topics: ['cad', 'cad software', '3d modelling', '3d modeling', 'computer aided design', 'technical drawing'], cost: 'free', needsComputer: true, mobileFriendly: false, needsAccount: true },
   { id: 'khan-cs', title: 'Computer science basics', provider: 'Khan Academy', url: 'https://www.khanacademy.org/computing/computer-science', topics: ['algorithms', 'computer science fundamentals'], cost: 'free', needsComputer: false, mobileFriendly: true, needsAccount: false },
 ];
 

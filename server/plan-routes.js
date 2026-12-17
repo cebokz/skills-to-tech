@@ -755,7 +755,9 @@ async function courseOptions(uid, vacancyId, plan) {
     why: kind === 'job' ? 'This job asks for it' : t.why,
     forRequirement: t.forRequirement || '',
     hours: t.hours || null,
-    resources: (t.resources || []).slice(0, 2).map((r) => ({ title: r.title, provider: r.provider, url: r.url, cost: r.cost })),
+    resources: (t.resources?.length ? t.resources : require('./opportunity/edge').coursesFor(t.name).map((h) => h.r))
+      .slice(0, 2)
+      .map((r) => ({ title: r.title, provider: r.provider, url: r.url, cost: r.cost })),
   });
   const jobSkills = o ? o.toLearn : (plan.skipped || []).map((name) => ({ name }));
   const skipped = jobSkills.filter((t) => !on.has(slug(t.name))).map((t) => course(t, 'job'));

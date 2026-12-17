@@ -52,6 +52,7 @@ const UPPER = new Set([
   'sap',
   'rpa',
   'dax',
+  'cad',
   'json',
   'http',
   'rest',

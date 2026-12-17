@@ -29,6 +29,7 @@
  *   6. mobile-friendly resources, then more days remaining
  */
 const { RESOURCES } = require('./resources');
+const { coursesFor } = require('./edge');
 
 const DAY = 86400000;
 const MET = ['direct', 'transferable', 'confirmed'];
@@ -118,6 +119,10 @@ function evaluate(vacancy, match, ctx) {
   const capList = [...caps.values()];
   // No free course in our list yet: keep the job, flag the skill (persona
   // test 2026-12-06: one 12-hour skill without a course hid whole jobs).
+  // The AI chose no course but our list has one for this exact skill (e.g.
+  // "CAD software fundamentals" -> Onshape CAD Basics): use it, so a course
+  // added to the list reaches results already worked out, too.
+  for (const c of capList) if (!c.resourceIds.length) c.resourceIds = coursesFor(c.name).slice(0, 2).map((h) => h.r.id);
   for (const c of capList) c.noFreeCourse = !c.resourceIds.some((id) => ctx.resourceOk[id] !== false && RES.has(id));
 
   const sum = (k, f = 'hours') => [...capList, ...prereqs.values()].reduce((a, c) => a + (c[f] || c.hours)[k], 0);
